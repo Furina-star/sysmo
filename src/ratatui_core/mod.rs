@@ -24,11 +24,17 @@ use crate::{
     utils::theme::Theme,
 };
 
-pub fn ratatui_runner(mut collector: Collector, cli: Cli) -> Result<()> {
+pub fn ratatui_runner(collector: Collector, cli: Cli) -> Result<()> {
     let (event_tx, event_rx) = mpsc::channel();
     let (command_tx, command_rx) = mpsc::channel();
     let interval_ms = Arc::new(AtomicU64::new(cli.refresh));
-    let theme = Theme::from(cli.theme);
+    let theme = if let Some(path) = &cli.theme_file {
+        Theme::load_from_file(path, Theme::dark())?
+    } else if let Some(preset) = cli.theme {
+        Theme::from(preset)
+    } else {
+        Theme::load_with_fallback(Theme::dark())
+    };
     // Start collecting first so that the real data is already ready when the splash ends.
     Collector::spawn(
         collector,

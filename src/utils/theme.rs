@@ -1,6 +1,6 @@
 use clap::ValueEnum;
 use ratatui::style::Color;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[derive(Clone, Copy, Debug, ValueEnum)]
 pub enum ThemeName {
@@ -42,7 +42,7 @@ impl Theme {
             dim: Color::Gray,
             accent: Color::Blue,
             good: Color::Green,
-            warn: Color::Rgb(180, 100, 0),
+            warn: Color::Yellow,
             bad: Color::Red,
             rx: Color::Green,
             tx: Color::Magenta,
@@ -76,43 +76,51 @@ impl Theme {
         }
     }
 
-    /// Loads ~/.config/sysmo/colors.toml if it exists, falling back to `base`
-    /// for any missing file or missing color keys.
+    /// Loads ~/.config/sysmo/colors.toml if it exists, falling back to `base`.
     pub fn load_with_fallback(base: Self) -> Self {
         let Some(path) = Self::config_path() else {
             return base;
         };
-        match std::fs::read_to_string(path) {
-            Ok(content) => Self::from_config_str(&content, base),
-            Err(_) => base,
-        }
+        Self::load_from_file(&path, base).unwrap_or(base)
     }
 
-    /// Resolves $XDG_CONFIG_HOME/sysmo/colors.toml or ~/.config/sysmo/colors.toml
-    fn config_path() -> Option<PathBuf> {
+    /// Loads a specific theme file, returning an error if it cannot be read.
+    pub fn load_from_file(path: &Path, base: Self) -> std::io::Result<Self> {
+        let content = std::fs::read_to_string(path)?;
+        Ok(Self::from_config_str(&content, base))
+    }
+
+    /// Resolves $XDG_CONFIG_HOME/sysmo/colors.toml (if non-empty) or ~/.config/sysmo/colors.toml
+    pub fn config_path() -> Option<PathBuf> {
         if let Ok(xdg) = std::env::var("XDG_CONFIG_HOME") {
-            return Some(PathBuf::from(xdg).join("sysmo").join("colors.toml"));
+            if !xdg.is_empty() {
+                return Some(PathBuf::from(xdg).join("sysmo").join("colors.toml"));
+            }
         }
         std::env::var("HOME")
             .ok()
+            .filter(|h| !h.is_empty())
             .map(|home| PathBuf::from(home).join(".config/sysmo/colors.toml"))
     }
 
-    /// Parses simple `key = "#RRGGBB"` lines on top of `base`.
+    /// Parses simple `key = "#RRGGBB"` or named ANSI color lines on top of `base`.
     pub fn from_config_str(content: &str, mut base: Self) -> Self {
         for line in content.lines() {
             let line = line.trim();
-            // Skip empty lines and comments
-            if line.is_empty() || line.starts_with('#') {
+            // Skip empty lines, full-line comments, and [section] headers
+            if line.is_empty() || line.starts_with('#') || line.starts_with('[') {
                 continue;
             }
-            let Some((key, val)) = line.split_once('=') else {
+            let Some((key, raw_val)) = line.split_once('=') else {
                 continue;
             };
             let key = key.trim();
-            let val = val.trim().trim_matches('"').trim_matches('\'');
+            let val = strip_inline_comment(raw_val)
+                .trim()
+                .trim_matches('"')
+                .trim_matches('\'');
 
-            let Some(color) = parse_hex(val) else {
+            let Some(color) = parse_color(val) else {
                 continue;
             };
 
@@ -140,6 +148,46 @@ impl From<ThemeName> for Theme {
             ThemeName::Light => Self::light(),
             ThemeName::Mono => Self::mono(),
         }
+    }
+}
+
+/// Strips `# comments` that appear outside of quotes.
+fn strip_inline_comment(s: &str) -> &str {
+    let mut in_quotes = false;
+    let mut quote_char = '\0';
+    for (idx, ch) in s.char_indices() {
+        if in_quotes {
+            if ch == quote_char {
+                in_quotes = false;
+            }
+        } else if ch == '"' || ch == '\'' {
+            in_quotes = true;
+            quote_char = ch;
+        } else if ch == '#' {
+            return &s[..idx];
+        }
+    }
+    s
+}
+
+/// Parses either "#RRGGBB" hex or common named ANSI colors.
+fn parse_color(val: &str) -> Option<Color> {
+    if val.starts_with('#') {
+        return parse_hex(val);
+    }
+    match val.to_ascii_lowercase().as_str() {
+        "reset" => Some(Color::Reset),
+        "black" => Some(Color::Black),
+        "red" => Some(Color::Red),
+        "green" => Some(Color::Green),
+        "yellow" => Some(Color::Yellow),
+        "blue" => Some(Color::Blue),
+        "magenta" => Some(Color::Magenta),
+        "cyan" => Some(Color::Cyan),
+        "gray" | "grey" => Some(Color::Gray),
+        "darkgray" | "darkgrey" => Some(Color::DarkGray),
+        "white" => Some(Color::White),
+        _ => None,
     }
 }
 
@@ -190,5 +238,17 @@ mod tests {
         assert_eq!(loaded.accent, Color::Rgb(203, 166, 247));
         assert_eq!(loaded.bad, Color::Rgb(243, 139, 168));
         assert_eq!(loaded.good, base.good);
+    }
+
+    #[test]
+    fn handles_sections_inline_comments_and_ansi_names() {
+        let cfg = r##"
+            [colors]
+            accent = "#cba6f7" # primary
+            warn = "yellow"    # named ANSI
+        "##;
+        let loaded = Theme::from_config_str(cfg, Theme::dark());
+        assert_eq!(loaded.accent, Color::Rgb(203, 166, 247));
+        assert_eq!(loaded.warn, Color::Yellow);
     }
 }
