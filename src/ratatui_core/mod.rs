@@ -47,8 +47,7 @@ pub fn ratatui_runner(mut collector: Collector, cli: Cli) -> Result<()> {
 
     if !cli.no_splash {
         // ---- splash phase ----
-        let theme = Theme::dark();
-        match splash::run(tui.terminal_mut(), &theme)? {
+        match splash::run(tui.terminal_mut(), &app.theme)? {
             splash::Outcome::Quit => {
                 tui.exit()?;
                 return Ok(());

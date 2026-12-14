@@ -1,5 +1,6 @@
 use clap::ValueEnum;
 use ratatui::style::Color;
+use std::path::PathBuf;
 
 #[derive(Clone, Copy, Debug, ValueEnum)]
 pub enum ThemeName {
@@ -74,6 +75,62 @@ impl Theme {
             self.bad
         }
     }
+
+    /// Loads ~/.config/sysmo/colors.toml if it exists, falling back to `base`
+    /// for any missing file or missing color keys.
+    pub fn load_with_fallback(base: Self) -> Self {
+        let Some(path) = Self::config_path() else {
+            return base;
+        };
+        match std::fs::read_to_string(path) {
+            Ok(content) => Self::from_config_str(&content, base),
+            Err(_) => base,
+        }
+    }
+
+    /// Resolves $XDG_CONFIG_HOME/sysmo/colors.toml or ~/.config/sysmo/colors.toml
+    fn config_path() -> Option<PathBuf> {
+        if let Ok(xdg) = std::env::var("XDG_CONFIG_HOME") {
+            return Some(PathBuf::from(xdg).join("sysmo").join("colors.toml"));
+        }
+        std::env::var("HOME")
+            .ok()
+            .map(|home| PathBuf::from(home).join(".config/sysmo/colors.toml"))
+    }
+
+    /// Parses simple `key = "#RRGGBB"` lines on top of `base`.
+    pub fn from_config_str(content: &str, mut base: Self) -> Self {
+        for line in content.lines() {
+            let line = line.trim();
+            // Skip empty lines and comments
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            let Some((key, val)) = line.split_once('=') else {
+                continue;
+            };
+            let key = key.trim();
+            let val = val.trim().trim_matches('"').trim_matches('\'');
+
+            let Some(color) = parse_hex(val) else {
+                continue;
+            };
+
+            match key {
+                "dim" => base.dim = color,
+                "accent" => base.accent = color,
+                "good" => base.good = color,
+                "warn" => base.warn = color,
+                "bad" => base.bad = color,
+                "rx" => base.rx = color,
+                "tx" => base.tx = color,
+                "highlight_fg" => base.highlight_fg = color,
+                "highlight_bg" => base.highlight_bg = color,
+                _ => {}
+            }
+        }
+        base
+    }
 }
 
 impl From<ThemeName> for Theme {
@@ -84,6 +141,18 @@ impl From<ThemeName> for Theme {
             ThemeName::Mono => Self::mono(),
         }
     }
+}
+
+/// Converts "#RRGGBB" into ratatui's Color::Rgb(r, g, b).
+fn parse_hex(hex: &str) -> Option<Color> {
+    let hex = hex.strip_prefix('#')?;
+    if hex.len() != 6 {
+        return None;
+    }
+    let r = u8::from_str_radix(&hex[0..2], 16).ok()?;
+    let g = u8::from_str_radix(&hex[2..4], 16).ok()?;
+    let b = u8::from_str_radix(&hex[4..6], 16).ok()?;
+    Some(Color::Rgb(r, g, b))
 }
 
 #[cfg(test)]
@@ -99,5 +168,27 @@ mod tests {
         assert_eq!(t.level(79.9), t.warn);
         assert_eq!(t.level(80.0), t.bad);
         assert_eq!(t.level(100.0), t.bad);
+    }
+
+    #[test]
+    fn parses_valid_hex_colors() {
+        assert_eq!(parse_hex("#ff00aa"), Some(Color::Rgb(255, 0, 170)));
+        assert_eq!(parse_hex("invalid"), None);
+        assert_eq!(parse_hex("#fff"), None);
+    }
+
+    #[test]
+    fn config_overrides_and_falls_back() {
+        let cfg = r##"
+            # Matugen generated
+            accent = "#cba6f7"
+            bad = "#f38ba8"
+        "##;
+        let base = Theme::dark();
+        let loaded = Theme::from_config_str(cfg, base);
+
+        assert_eq!(loaded.accent, Color::Rgb(203, 166, 247));
+        assert_eq!(loaded.bad, Color::Rgb(243, 139, 168));
+        assert_eq!(loaded.good, base.good);
     }
 }
