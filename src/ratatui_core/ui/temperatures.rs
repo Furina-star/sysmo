@@ -15,12 +15,12 @@ use crate::{
 /// Renders the Temperatures panel inside its layout rectangle.
 pub fn render(app: &App, frame: &mut Frame, area: Rect) {
     let theme = app.theme;
-    let panel_color = theme.panel_color(theme.accent);
+    let panel_color = theme.panel_color(Theme::PANEL_TEMPERATURES);
     let block = panel_block("  Temperatures ", panel_color);
 
     let inner = block.inner(area);
     frame.render_widget(block, area);
-    
+
     let sensors: Vec<(&'static str, f32)> = app
         .snapshot
         .temps
