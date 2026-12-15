@@ -94,8 +94,8 @@ fn render_cores(app: &App, frame: &mut Frame, area: Rect) {
         let gauge = LineGauge::default()
             .ratio(ratio)
             .label(label)
-            .filled_symbol("█")
-            .unfilled_symbol("░")
+            .filled_symbol("━")
+            .unfilled_symbol("─")
             .filled_style(Style::default().fg(bar_color))
             .unfilled_style(Style::default().fg(app.theme.dim));
 
