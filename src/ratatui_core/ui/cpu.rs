@@ -13,15 +13,12 @@ pub fn render(app: &App, frame: &mut Frame, area: Rect) {
     let theme = &app.theme;
     let block = panel_block("  CPU ", theme);
 
-    // Get the safe inner rectangle inside the rounded border, then draw the frame.
     let inner = block.inner(area);
     frame.render_widget(block, area);
 
-    // Split the inside of the CPU box into left and right.
     let [left_col, right_col] =
         Layout::horizontal([Constraint::Percentage(45), Constraint::Percentage(55)]).areas(inner);
 
-    // Split the left column into top and bottom.
     let [summary_area, sparkline_area] =
         Layout::vertical([Constraint::Length(3), Constraint::Min(0)]).areas(left_col);
 

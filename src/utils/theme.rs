@@ -278,6 +278,9 @@ mod tests {
         let white = Color::Rgb(200, 100, 50);
 
         assert_eq!(Theme::blend(black, white, 0.5), Color::Rgb(100, 50, 25));
-        assert_eq!(Theme::blend(Color::DarkGray, Color::Cyan, 0.5), Color::DarkGray);
+        assert_eq!(
+            Theme::blend(Color::DarkGray, Color::Cyan, 0.5),
+            Color::DarkGray
+        );
     }
 }

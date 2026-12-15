@@ -20,11 +20,9 @@ pub fn render(app: &App, frame: &mut Frame, area: Rect) {
     let theme = &app.theme;
     let block = panel_block("  Memory ", theme);
 
-    // Get the safe inner rectangle inside the rounded border, then draw the frame.
     let inner = block.inner(area);
     frame.render_widget(block, area);
 
-    // Split the inside of the Memory box into top and bottom.
     let [summary_area, graph_area] =
         Layout::vertical([Constraint::Length(3), Constraint::Min(0)]).areas(inner);
 
