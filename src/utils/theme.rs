@@ -171,10 +171,10 @@ impl Theme {
     pub const PANEL_CPU: Color = Color::Cyan;
     pub const PANEL_MEMORY: Color = Color::Rgb(180, 130, 255);
     pub const PANEL_DISK: Color = Color::Green;
-    pub const PANEL_NETWORK: Color = Color::Rgb(255, 105, 180);
+    pub const PANEL_NETWORK: Color = Color::Rgb(222, 140, 176);
     pub const PANEL_PROCESSES: Color = Color::Rgb(154, 136, 204);
     pub const PANEL_SYSTEM: Color = Color::Rgb(110, 168, 255);
-    pub const PANEL_TEMPERATURES: Color = Color::Rgb(180, 228, 250);
+    pub const PANEL_TEMPERATURES: Color = Color::Rgb(150, 206, 252);
 
     /// Returns `self.accent` when a custom/Matugen accent is active, otherwise `default_color`.
     pub fn panel_color(&self, default_color: Color) -> Color {
