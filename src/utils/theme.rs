@@ -12,6 +12,7 @@ pub enum ThemeName {
 #[derive(Clone, Copy, Debug)]
 pub struct Theme {
     pub dim: Color,
+    pub surface: Color,
     pub accent: Color,
     pub good: Color,
     pub warn: Color,
@@ -26,6 +27,7 @@ impl Theme {
     pub fn dark() -> Self {
         Self {
             dim: Color::DarkGray,
+            surface: Color::Rgb(20, 24, 36),
             accent: Color::Cyan,
             good: Color::Green,
             warn: Color::Yellow,
@@ -40,6 +42,7 @@ impl Theme {
     pub fn light() -> Self {
         Self {
             dim: Color::Gray,
+            surface: Color::White,
             accent: Color::Blue,
             good: Color::Green,
             warn: Color::Yellow,
@@ -54,6 +57,7 @@ impl Theme {
     pub fn mono() -> Self {
         Self {
             dim: Color::Gray,
+            surface: Color::Black,
             accent: Color::White,
             good: Color::White,
             warn: Color::White,
@@ -73,6 +77,21 @@ impl Theme {
             self.warn
         } else {
             self.bad
+        }
+    }
+
+    /// Linearly blends two RGB colors by 'alpha', fall back to 'base' when either color is a named ANSI color.
+    pub fn blend(base: Color, accent: Color, alpha: f32) -> Color {
+        let a = alpha.clamp(0.0, 1.0);
+        match (base, accent) {
+            (Color::Rgb(r1, g1, b1), Color::Rgb(r2, g2, b2)) => {
+                // Mix each RGB channel independently
+                let mix = |c1: u8, c2: u8| -> u8 {
+                    (f32::from(c1) + (f32::from(c2) - f32::from(c1)) * a).round() as u8
+                };
+                Color::Rgb(mix(r1, r2), mix(g1, g2), mix(b1, b2))
+            }
+            _ => base,
         }
     }
 
@@ -126,6 +145,7 @@ impl Theme {
 
             match key {
                 "dim" => base.dim = color,
+                "surface" => base.surface = color,
                 "accent" => base.accent = color,
                 "good" => base.good = color,
                 "warn" => base.warn = color,
@@ -250,5 +270,14 @@ mod tests {
         let loaded = Theme::from_config_str(cfg, Theme::dark());
         assert_eq!(loaded.accent, Color::Rgb(203, 166, 247));
         assert_eq!(loaded.warn, Color::Yellow);
+    }
+
+    #[test]
+    fn blends_rgb_and_falls_back_for_ansi() {
+        let black = Color::Rgb(0, 0, 0);
+        let white = Color::Rgb(200, 100, 50);
+
+        assert_eq!(Theme::blend(black, white, 0.5), Color::Rgb(100, 50, 25));
+        assert_eq!(Theme::blend(Color::DarkGray, Color::Cyan, 0.5), Color::DarkGray);
     }
 }
