@@ -2,11 +2,15 @@ use ratatui::{
     Frame,
     layout::{Constraint, Layout, Rect},
     style::{Modifier, Style},
+    symbols::Marker,
     text::{Line, Span},
-    widgets::{Paragraph, Sparkline},
+    widgets::{Axis, Chart, Dataset, GraphType, Paragraph},
 };
 
-use crate::ratatui_core::{app::App, ui::panel_block};
+use crate::{
+    ratatui_core::{app::App, ui::panel_block},
+    sysinfo_core::history::HISTORY_LEN,
+};
 
 /// Number of bytes in one Gibibyte.
 const BYTES_PER_GIB: f64 = 1024.0 * 1024.0 * 1024.0;
@@ -61,20 +65,27 @@ fn bytes_to_gib(bytes: u64) -> f64 {
     bytes as f64 / BYTES_PER_GIB
 }
 
-/// Renders the memory usage history as a filled sparkline wave.
+/// Renders the memory usage history as a smooth Braille line chart.
 fn render_graph(app: &App, frame: &mut Frame, area: Rect) {
-    // Convert our decimal history (f64) into whole numbers (u64) for Ratatui's Sparkline.
-    let data: Vec<u64> = app
+    // Pair each memory sample with its index (x = time step, y = percentage).
+    let points: Vec<(f64, f64)> = app
         .history
         .mem_used
         .iter()
-        .map(|v| v.round() as u64)
+        .enumerate()
+        .map(|(i, &val)| (i as f64, val))
         .collect();
 
-    let sparkline = Sparkline::default()
-        .data(&data)
-        .max(100)
-        .style(Style::default().fg(app.theme.accent));
+    let dataset = Dataset::default()
+        .marker(Marker::Braille)
+        .graph_type(GraphType::Line)
+        .style(Style::default().fg(app.theme.accent))
+        .data(&points);
 
-    frame.render_widget(sparkline, area);
+    let x_max = HISTORY_LEN.saturating_sub(1) as f64;
+    let chart = Chart::new(vec![dataset])
+        .x_axis(Axis::default().bounds([0.0, x_max]))
+        .y_axis(Axis::default().bounds([0.0, 100.0]));
+
+    frame.render_widget(chart, area);
 }
