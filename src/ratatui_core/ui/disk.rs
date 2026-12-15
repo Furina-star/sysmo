@@ -3,7 +3,7 @@ use ratatui::{
     layout::{Constraint, Layout, Rect},
     style::{Modifier, Style},
     text::{Line, Span},
-    widgets::{LineGauge, Paragraph},
+    widgets::{LineGauge, Paragraph, Sparkline},
 };
 
 use crate::{
@@ -25,11 +25,12 @@ pub fn render(app: &App, frame: &mut Frame, area: Rect) {
     let [left_col, right_col] =
         Layout::horizontal([Constraint::Percentage(45), Constraint::Percentage(55)]).areas(inner);
 
-    let [summary_area, _sparkline_area] =
+    let [summary_area, sparkline_area] =
         Layout::vertical([Constraint::Length(3), Constraint::Min(0)]).areas(left_col);
 
     render_summary(app, frame, summary_area);
     render_mounts(app, frame, right_col);
+    render_sparkline(app, frame, sparkline_area);
 }
 
 /// Renders the aggregate disk usage percentage and total "used / total Gib" readout.
@@ -111,4 +112,15 @@ fn render_mounts(app: &App, frame: &mut Frame, area: Rect) {
 /// Converts raw bytes into Gibibytes.
 fn bytes_to_gib(bytes: u64) -> f64 {
     bytes as f64 / BYTES_PER_GIB
+}
+
+/// Renders aggregate disk read/write activity as an auto-scaling sparkline.
+fn render_sparkline(app: &App, frame: &mut Frame, area: Rect) {
+    let data: Vec<u64> = app.history.disk_io.iter().copied().collect();
+
+    let sparkline = Sparkline::default()
+        .data(&data)
+        .style(Style::default().fg(app.theme.good));
+
+    frame.render_widget(sparkline, area);
 }
