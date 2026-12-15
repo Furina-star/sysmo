@@ -127,8 +127,43 @@ impl App {
     pub fn apply_snapshot(&mut self, snapshot: SystemSnapshot) {
         self.history.record(&snapshot);
         self.snapshot = snapshot;
+        self.rebuild_view();
     }
 
+    /// Rebuilds the sorted process index list and keeps the highlighted row valid.
+    pub fn rebuild_view(&mut self) {
+        let procs = &self.snapshot.procs;
+        let mut indices: Vec<usize> = (0..procs.len()).collect();
+
+        indices.sort_by(|&a, &b| {
+            let ord = match self.sort {
+                SortKey::Cpu => procs[a]
+                    .cpu_used
+                    .partial_cmp(&procs[b].cpu_used)
+                    .unwrap_or(Ordering::Equal),
+                SortKey::Mem => procs[a].memory_used.cmp(&procs[b].memory_used),
+                SortKey::Pid => procs[a].pid.cmp(&procs[b].pid),
+                SortKey::Name => procs[a].name.cmp(&procs[b].name),
+            };
+            if self.sort_desc { ord.reverse() } else { ord }
+        });
+
+        self.view = indices;
+
+        // Keep the same PID selected after re-sorting, or default to row 0.
+        if self.view.is_empty(){
+            self.table_state.select(None);
+            self.selected_pid = None;
+        } else {
+            let pos = self
+                .selected_pid
+                .and_then(|pid| self.view.iter().position(|&i| procs[i].pid == pid))
+                .unwrap_or(0);
+            self.table_state.select(Some(pos));
+            self.selected_pid = Some(procs[self.view[pos]].pid);
+        }
+    }
+    
     pub fn quit(&mut self) {
         self.should_quit = true;
     }

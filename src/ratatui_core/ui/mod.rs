@@ -2,6 +2,7 @@ pub mod cpu;
 pub mod disk;
 pub mod memory;
 pub mod network;
+pub mod processes;
 pub mod splash;
 
 use ratatui::{
@@ -57,12 +58,12 @@ pub fn render(app: &mut App, frame: &mut Frame) {
         Layout::vertical([Constraint::Percentage(65), Constraint::Percentage(35)]).areas(right_col);
 
     // Draw empty rounded frames into every slice.
-    let theme = &app.theme;
     cpu::render(app, frame, cpu_area);
     memory::render(app, frame, mem_area);
     disk::render(app, frame, disk_area);
     network::render(app, frame, net_area);
-    frame.render_widget(panel_block(" Processes ", theme), proc_area);
+    processes::render(app, frame, proc_area);
+    let theme = &app.theme;
     frame.render_widget(panel_block(" System ", theme), sys_area);
     frame.render_widget(panel_block(" Temperatures ", theme), temp_area);
 
