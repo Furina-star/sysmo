@@ -135,3 +135,52 @@ fn render_footer(frame: &mut Frame, area: Rect, theme: &Theme, notice: Option<&s
         frame.render_widget(pills, area);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::sync::{Arc, atomic::AtomicU64, mpsc};
+
+    use ratatui::{Terminal, backend::TestBackend};
+
+    use super::{MIN_HEIGHT, MIN_WIDTH, render};
+    use crate::{ratatui_core::app::App, sysinfo_core::model::sample, utils::theme::Theme};
+
+    /// Joins every cell of a test terminal buffer into one searchable string.
+    fn buffer_text(terminal: &Terminal<TestBackend>) -> String {
+        terminal
+            .backend()
+            .buffer()
+            .content()
+            .iter()
+            .map(|c| c.symbol())
+            .collect()
+    }
+
+    /// Verifies undersized terminals render the minimum-size warning instead of cramped panels.
+    #[test]
+    fn shows_size_warning_below_minimum_terminal_bounds() {
+        let (tx, _rx) = mpsc::channel();
+        let mut app = App::new(Theme::dark(), Arc::new(AtomicU64::new(1000)), tx);
+
+        let mut terminal = Terminal::new(TestBackend::new(60, 15)).unwrap();
+        terminal.draw(|frame| render(&mut app, frame)).unwrap();
+
+        assert!(buffer_text(&terminal).contains("Terminal too small"));
+    }
+
+    /// Verifies full dashboard panels and footer keycaps render at minimum bounds.
+    #[test]
+    fn renders_full_dashboard_and_footer_at_minimum_bounds() {
+        let (tx, _rx) = mpsc::channel();
+        let mut app = App::new(Theme::dark(), Arc::new(AtomicU64::new(1000)), tx);
+        app.apply_snapshot(sample::snapshot());
+
+        let mut terminal = Terminal::new(TestBackend::new(MIN_WIDTH, MIN_HEIGHT)).unwrap();
+        terminal.draw(|frame| render(&mut app, frame)).unwrap();
+
+        let text = buffer_text(&terminal);
+        assert!(text.contains("CPU"));
+        assert!(text.contains("Processes"));
+        assert!(text.contains("Select"));
+    }
+}

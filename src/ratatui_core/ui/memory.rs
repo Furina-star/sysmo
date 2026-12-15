@@ -152,3 +152,45 @@ impl Widget for AreaGraph<'_> {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::sync::{Arc, atomic::AtomicU64, mpsc};
+
+    use ratatui::{Terminal, backend::TestBackend};
+
+    use super::{bytes_to_gib, render};
+    use crate::{ratatui_core::app::App, sysinfo_core::model::sample, utils::theme::Theme};
+
+    /// Verifies byte-to-GiB conversion at zero and whole-GiB boundaries.
+    #[test]
+    fn converts_bytes_to_gib() {
+        assert_eq!(bytes_to_gib(0), 0.0);
+        assert_eq!(bytes_to_gib(1 << 30), 1.0);
+        assert_eq!(bytes_to_gib(16 << 30), 16.0);
+    }
+
+    /// Verifies Memory panel renders RAM percentage, GiB readout, and recorded history.
+    #[test]
+    fn renders_memory_readout_and_area_graph() {
+        let (tx, _rx) = mpsc::channel();
+        let mut app = App::new(Theme::dark(), Arc::new(AtomicU64::new(1000)), tx);
+        app.apply_snapshot(sample::snapshot());
+
+        let mut terminal = Terminal::new(TestBackend::new(50, 10)).unwrap();
+        terminal
+            .draw(|frame| render(&app, frame, frame.area()))
+            .unwrap();
+
+        let text: String = terminal
+            .backend()
+            .buffer()
+            .content()
+            .iter()
+            .map(|c| c.symbol())
+            .collect();
+        assert!(text.contains("Memory"));
+        assert!(text.contains("38%"));
+        assert!(text.contains("6.0 / 16.0 GiB"));
+    }
+}

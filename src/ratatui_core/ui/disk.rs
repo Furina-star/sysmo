@@ -127,3 +127,45 @@ fn render_sparkline(app: &App, frame: &mut Frame, area: Rect, panel_color: Color
 
     frame.render_widget(sparkline, area);
 }
+
+#[cfg(test)]
+mod tests {
+    use std::sync::{Arc, atomic::AtomicU64, mpsc};
+
+    use ratatui::{Terminal, backend::TestBackend};
+
+    use super::{bytes_to_gib, render};
+    use crate::{ratatui_core::app::App, sysinfo_core::model::sample, utils::theme::Theme};
+
+    /// Verifies raw byte counts convert cleanly into Gibibytes.
+    #[test]
+    fn converts_bytes_to_gib() {
+        assert_eq!(bytes_to_gib(0), 0.0);
+        assert_eq!(bytes_to_gib(500 << 30), 500.0);
+    }
+
+    /// Verifies Disk panel renders aggregate GiB usage and per-mount bars.
+    #[test]
+    fn renders_disk_summary_and_mount_gauge() {
+        let (tx, _rx) = mpsc::channel();
+        let mut app = App::new(Theme::dark(), Arc::new(AtomicU64::new(1000)), tx);
+        app.apply_snapshot(sample::snapshot());
+
+        let mut terminal = Terminal::new(TestBackend::new(60, 10)).unwrap();
+        terminal
+            .draw(|frame| render(&app, frame, frame.area()))
+            .unwrap();
+
+        let text: String = terminal
+            .backend()
+            .buffer()
+            .content()
+            .iter()
+            .map(|c| c.symbol())
+            .collect();
+        assert!(text.contains("Disk"));
+        assert!(text.contains("60%"));
+        assert!(text.contains("300.0 / 500.0 GiB"));
+        assert!(text.contains("/"));
+    }
+}

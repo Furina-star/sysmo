@@ -98,3 +98,47 @@ fn render_sparkline(app: &App, frame: &mut Frame, area: Rect, panel_color: Color
 
     frame.render_widget(sparkline, area);
 }
+
+#[cfg(test)]
+mod tests {
+    use std::sync::{Arc, atomic::AtomicU64, mpsc};
+
+    use ratatui::{Terminal, backend::TestBackend};
+
+    use super::{format_rate, render};
+    use crate::{ratatui_core::app::App, sysinfo_core::model::sample, utils::theme::Theme};
+
+    /// Verifies network throughput formatting across B/s, KiB/s, MiB/s, and GiB/s.
+    #[test]
+    fn formats_network_rates_across_units() {
+        assert_eq!(format_rate(0), "0 B/s");
+        assert_eq!(format_rate(2048), "2.0 KiB/s");
+        assert_eq!(format_rate(5 << 20), "5.0 MiB/s");
+        assert_eq!(format_rate(3 << 30), "3.0 GiB/s");
+    }
+
+    /// Verifies Network panel aggregates non-loopback interfaces and excludes loopback traffic.
+    #[test]
+    fn renders_non_loopback_rates_only() {
+        let (tx, _rx) = mpsc::channel();
+        let mut app = App::new(Theme::dark(), Arc::new(AtomicU64::new(1000)), tx);
+        app.apply_snapshot(sample::snapshot());
+
+        let mut terminal = Terminal::new(TestBackend::new(50, 10)).unwrap();
+        terminal
+            .draw(|frame| render(&app, frame, frame.area()))
+            .unwrap();
+
+        let text: String = terminal
+            .backend()
+            .buffer()
+            .content()
+            .iter()
+            .map(|c| c.symbol())
+            .collect();
+        assert!(text.contains("Network"));
+        assert!(text.contains("512.0 KiB/s"));
+        assert!(text.contains("2.0 MiB/s"));
+        assert!(!text.contains("102.0 MiB/s"));
+    }
+}

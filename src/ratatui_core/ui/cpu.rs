@@ -101,3 +101,55 @@ fn render_cores(app: &App, frame: &mut Frame, area: Rect) {
         frame.render_widget(gauge, row_area);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::sync::{Arc, atomic::AtomicU64, mpsc};
+
+    use ratatui::{Terminal, backend::TestBackend};
+
+    use super::render;
+    use crate::{ratatui_core::app::App, sysinfo_core::model::sample, utils::theme::Theme};
+
+    /// Joins every cell of a test terminal buffer into one searchable string.
+    fn buffer_text(terminal: &Terminal<TestBackend>) -> String {
+        terminal
+            .backend()
+            .buffer()
+            .content()
+            .iter()
+            .map(|c| c.symbol())
+            .collect()
+    }
+
+    /// Verifies CPU panel renders total percentage, load averages, and per-core labels.
+    #[test]
+    fn renders_cpu_summary_and_core_bars() {
+        let (tx, _rx) = mpsc::channel();
+        let mut app = App::new(Theme::dark(), Arc::new(AtomicU64::new(1000)), tx);
+        app.apply_snapshot(sample::snapshot());
+
+        let mut terminal = Terminal::new(TestBackend::new(60, 10)).unwrap();
+        terminal
+            .draw(|frame| render(&app, frame, frame.area()))
+            .unwrap();
+
+        let text = buffer_text(&terminal);
+        assert!(text.contains("CPU"));
+        assert!(text.contains("9%"));
+        assert!(text.contains("0.30 0.20 0.10"));
+        assert!(text.contains("CPU0"));
+    }
+
+    /// Verifies CPU panel handles an empty snapshot and tiny rectangle without panicking.
+    #[test]
+    fn handles_empty_snapshot_and_tiny_area() {
+        let (tx, _rx) = mpsc::channel();
+        let app = App::new(Theme::dark(), Arc::new(AtomicU64::new(1000)), tx);
+
+        let mut terminal = Terminal::new(TestBackend::new(12, 2)).unwrap();
+        terminal
+            .draw(|frame| render(&app, frame, frame.area()))
+            .unwrap();
+    }
+}

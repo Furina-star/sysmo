@@ -75,3 +75,67 @@ fn friendly_label(raw: &str) -> Option<&'static str> {
         None
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::sync::{Arc, atomic::AtomicU64, mpsc};
+
+    use ratatui::{Terminal, backend::TestBackend};
+
+    use super::{friendly_label, render};
+    use crate::{
+        ratatui_core::app::App,
+        sysinfo_core::model::{TempInfo, sample},
+        utils::theme::Theme,
+    };
+
+    /// Verifies raw hwmon labels map to uniform hardware categories.
+    #[test]
+    fn maps_hwmon_labels_to_friendly_names() {
+        assert_eq!(friendly_label("k10temp Tctl"), Some("CPU"));
+        assert_eq!(friendly_label("amdgpu edge"), Some("GPU"));
+        assert_eq!(friendly_label("nvme Composite"), Some("SSD"));
+        assert_eq!(friendly_label("mt7921_phy0"), Some("Wi-Fi"));
+        assert_eq!(friendly_label("acpitz temp1"), None);
+    }
+
+    /// Verifies Temperatures panel renders fallback message when empty and sensor bars when populated.
+    #[test]
+    fn renders_placeholder_when_empty_and_gauges_when_present() {
+        let (tx, _rx) = mpsc::channel();
+        let mut app = App::new(Theme::dark(), Arc::new(AtomicU64::new(1000)), tx);
+        app.apply_snapshot(sample::snapshot());
+
+        let mut terminal = Terminal::new(TestBackend::new(45, 6)).unwrap();
+        terminal
+            .draw(|frame| render(&app, frame, frame.area()))
+            .unwrap();
+
+        let empty_text: String = terminal
+            .backend()
+            .buffer()
+            .content()
+            .iter()
+            .map(|c| c.symbol())
+            .collect();
+        assert!(empty_text.contains("No temperature sensors"));
+
+        app.snapshot.temps.push(TempInfo {
+            label: "k10temp Tctl".to_owned(),
+            temp_c: 52.0,
+        });
+        terminal
+            .draw(|frame| render(&app, frame, frame.area()))
+            .unwrap();
+
+        let sensor_text: String = terminal
+            .backend()
+            .buffer()
+            .content()
+            .iter()
+            .map(|c| c.symbol())
+            .collect();
+        assert!(sensor_text.contains("CPU"));
+        assert!(sensor_text.contains("52°C"));
+    }
+}
