@@ -224,3 +224,29 @@ fn format_bytes(bytes: u64) -> String {
         format!("{bytes} B")
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use ratatui::layout::Rect;
+
+    use super::{centered_rect, format_bytes};
+
+    /// Verifies binary byte formatting across B, KiB, MiB, and GiB thresholds.
+    #[test]
+    fn formats_byte_units() {
+        assert_eq!(format_bytes(512), "512 B");
+        assert_eq!(format_bytes(2 * 1024), "2.0 KiB");
+        assert_eq!(format_bytes(128 * 1024 * 1024), "128.0 MiB");
+        assert_eq!(format_bytes(2 * 1024 * 1024 * 1024), "2.0 GiB");
+    }
+
+    /// Verifies modal rectangles center cleanly and clamp inside small terminals.
+    #[test]
+    fn centers_modal_within_small_and_large_areas() {
+        let large = centered_rect(Rect::new(0, 0, 100, 40), 60, 14);
+        assert_eq!(large, Rect::new(20, 13, 60, 14));
+
+        let tiny = centered_rect(Rect::new(0, 0, 20, 10), 60, 14);
+        assert_eq!(tiny, Rect::new(2, 2, 16, 6));
+    }
+}

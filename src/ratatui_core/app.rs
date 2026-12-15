@@ -287,17 +287,82 @@ mod test {
     use crate::sysinfo_core::model::sample;
     use std::sync::mpsc;
 
+    /// Builds an `App` pre-loaded with the deterministic sample snapshot.
+    fn primed_app() -> (App, mpsc::Receiver<Command>) {
+        let (cmd_tx, cmd_rx) = mpsc::channel();
+        let interval = Arc::new(AtomicU64::new(1000));
+        let mut app = App::new(Theme::dark(), interval, cmd_tx);
+        app.apply_snapshot(sample::snapshot());
+        (app, cmd_rx)
+    }
+
     #[test]
     /// Verify if App::apply_snapshot overwrites the empty default state inside App
     fn apply_snapshot_replaces_state() {
+        let (app, _cmd_rx) = primed_app();
+        let snap = sample::snapshot();
+
+        assert_eq!(app.snapshot.sys.hostname, snap.sys.hostname);
+        assert_eq!(app.snapshot.procs.len(), snap.procs.len());
+    }
+
+    /// Verifies row selection clamps to bounds and preserves PID across re-sorts.
+    #[test]
+    fn selection_clamps_and_tracks_pid_across_resorts() {
+        let (mut app, _cmd_rx) = primed_app();
+
+        assert_eq!(app.table_state.selected(), Some(0));
+        assert_eq!(app.selected_process().map(|p| p.pid), Some(42));
+
+        app.select_move(-5);
+        assert_eq!(app.table_state.selected(), Some(0));
+
+        app.select_last();
+        assert_eq!(app.table_state.selected(), Some(4));
+        assert_eq!(app.selected_process().map(|p| p.pid), Some(200));
+
+        app.select_move(10);
+        assert_eq!(app.table_state.selected(), Some(4));
+
+        app.select_first();
+        assert_eq!(app.table_state.selected(), Some(0));
+
+        app.select_move(1);
+        assert_eq!(app.selected_process().map(|p| p.pid), Some(77));
+
+        app.sort = SortKey::Pid;
+        app.sort_desc = false;
+        app.rebuild_view();
+        assert_eq!(app.selected_process().map(|p| p.pid), Some(77));
+    }
+
+    /// Verifies selection helpers do not panic or select rows when process list is empty.
+    #[test]
+    fn selection_handles_empty_process_list() {
         let (cmd_tx, _cmd_rx) = mpsc::channel();
         let interval = Arc::new(AtomicU64::new(1000));
         let mut app = App::new(Theme::dark(), interval, cmd_tx);
 
-        let snap = sample::snapshot();
-        app.apply_snapshot(snap.clone());
+        app.select_move(1);
+        app.select_first();
+        app.select_last();
 
-        assert_eq!(app.snapshot.sys.hostname, snap.sys.hostname);
-        assert_eq!(app.snapshot.procs.len(), snap.procs.len());
+        assert_eq!(app.table_state.selected(), None);
+        assert!(app.selected_process().is_none());
+    }
+
+    /// Verifies footer notices stay active within TTL and expire afterward.
+    #[test]
+    fn notice_reports_active_and_expires_after_ttl() {
+        let (mut app, _cmd_rx) = primed_app();
+
+        app.set_notice("Sent kill signal".to_owned());
+        assert_eq!(app.active_notice(), Some("Sent kill signal"));
+
+        app.notice = Some((
+            "Expired".to_owned(),
+            Instant::now() - NOTICE_TTL - Duration::from_secs(1),
+        ));
+        assert_eq!(app.active_notice(), None);
     }
 }
