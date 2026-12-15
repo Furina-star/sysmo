@@ -3,7 +3,7 @@ use ratatui::{
     layout::{Constraint, Layout, Rect},
     style::{Modifier, Style},
     text::{Line, Span},
-    widgets::Paragraph,
+    widgets::{Paragraph, Sparkline},
 };
 
 use crate::ratatui_core::{app::App, ui::panel_block};
@@ -21,10 +21,11 @@ pub fn render(app: &App, frame: &mut Frame, area: Rect) {
     frame.render_widget(block, area);
 
     // Split the inside of the Memory box into top and bottom.
-    let [summary_area, _graph_area] =
+    let [summary_area, graph_area] =
         Layout::vertical([Constraint::Length(3), Constraint::Min(0)]).areas(inner);
 
     render_summary(app, frame, summary_area);
+    render_graph(app, frame, graph_area);
 }
 
 /// Renders the bold memory percentage and the "used / total GiB" readout.
@@ -58,4 +59,22 @@ fn render_summary(app: &App, frame: &mut Frame, area: Rect) {
 /// Converts raw bytes into Gibibytes.
 fn bytes_to_gib(bytes: u64) -> f64 {
     bytes as f64 / BYTES_PER_GIB
+}
+
+/// Renders the memory usage history as a filled sparkline wave.
+fn render_graph(app: &App, frame: &mut Frame, area: Rect) {
+    // Convert our decimal history (f64) into whole numbers (u64) for Ratatui's Sparkline.
+    let data: Vec<u64> = app
+        .history
+        .mem_used
+        .iter()
+        .map(|v| v.round() as u64)
+        .collect();
+
+    let sparkline = Sparkline::default()
+        .data(&data)
+        .max(100)
+        .style(Style::default().fg(app.theme.accent));
+
+    frame.render_widget(sparkline, area);
 }
