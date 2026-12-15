@@ -102,23 +102,10 @@ impl AreaGraph<'_> {
             Some(Theme::blend(self.surface, self.accent, 0.12 + 0.32 * ratio))
         }
     }
-
-    /// Linearly resamples `self.values` to find the value at screen column `col`.
-    fn sample_at(&self, col: u16, width: u16) -> f64 {
-        if self.values.len() == 1 || width <= 1 {
-            return *self.values.last().unwrap_or(&0.0);
-        }
-        let t = f64::from(col) / f64::from(width - 1);
-        let pos = t * (self.values.len() - 1) as f64;
-        let lo = pos.floor() as usize;
-        let hi = (lo + 1).min(self.values.len() - 1);
-        let frac = pos - lo as f64;
-        self.values[lo] + (self.values[hi] - self.values[lo]) * frac
-    }
 }
 
 impl Widget for AreaGraph<'_> {
-    /// Paints the area graph directly into Ratatui's terminal cell buffer using '▀' and '▄'.
+    /// Paints one column per sample from left to right using '▀' and '▄'.
     fn render(self, area: Rect, buf: &mut Buffer) {
         if area.width == 0 || area.height == 0 || self.values.is_empty() {
             return;
@@ -127,8 +114,11 @@ impl Widget for AreaGraph<'_> {
         // Each terminal row holds 2 vertical sub-pixels.
         let sub_h = area.height * 2;
 
-        for col in 0..area.width {
-            let val = self.sample_at(col, area.width);
+        // Keep only the most recent samples that fit in the available width.
+        let start = self.values.len().saturating_sub(area.width as usize);
+        let visible = &self.values[start..];
+
+        for (col, &val) in visible.iter().enumerate() {
             let norm = (val / self.y_max).clamp(0.0, 1.0);
             let top_py = (norm * f64::from(sub_h - 1)).round() as u16;
 
@@ -139,7 +129,7 @@ impl Widget for AreaGraph<'_> {
 
                 let upper = self.color_at(upper_py, top_py);
                 let lower = self.color_at(lower_py, top_py);
-                let cell = &mut buf[(area.x + col, area.y + row)];
+                let cell = &mut buf[(area.x + col as u16, area.y + row)];
 
                 match (upper, lower) {
                     (Some(u), Some(l)) => {

@@ -17,7 +17,7 @@ pub fn render(app: &App, frame: &mut Frame, area: Rect) {
     frame.render_widget(block, area);
 
     let [left_col, right_col] =
-        Layout::horizontal([Constraint::Percentage(45), Constraint::Percentage(55)]).areas(inner);
+        Layout::horizontal([Constraint::Percentage(65), Constraint::Percentage(35)]).areas(inner);
 
     let [summary_area, sparkline_area] =
         Layout::vertical([Constraint::Length(3), Constraint::Min(0)]).areas(left_col);
@@ -80,9 +80,8 @@ fn render_cores(app: &App, frame: &mut Frame, area: Rect) {
         return;
     }
 
-    // Slice the right column into 1-line-tall rows, one for each visible core.
     let rows = Layout::vertical(vec![Constraint::Length(1); visible]).split(area);
-
+    
     for (idx, (&usage, &row_area)) in cores.iter().zip(rows.iter()).enumerate() {
         let ratio = (f64::from(usage) / 100.0).clamp(0.0, 1.0);
         let bar_color = app.theme.level(f64::from(usage));

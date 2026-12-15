@@ -23,7 +23,7 @@ pub fn render(app: &App, frame: &mut Frame, area: Rect) {
     frame.render_widget(block, area);
 
     let [left_col, right_col] =
-        Layout::horizontal([Constraint::Percentage(45), Constraint::Percentage(55)]).areas(inner);
+        Layout::horizontal([Constraint::Percentage(65), Constraint::Percentage(35)]).areas(inner);
 
     let [summary_area, sparkline_area] =
         Layout::vertical([Constraint::Length(3), Constraint::Min(0)]).areas(left_col);
@@ -83,7 +83,7 @@ fn render_mounts(app: &App, frame: &mut Frame, area: Rect) {
     }
 
     let rows = Layout::vertical(vec![Constraint::Length(1); visible]).split(area);
-
+    
     for (disk, &row_area) in disks.iter().zip(rows.iter()) {
         let used_ratio = disk.used_ratio();
         let percent = used_ratio * 100.0;
