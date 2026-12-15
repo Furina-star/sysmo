@@ -4,6 +4,7 @@ pub mod memory;
 pub mod network;
 pub mod processes;
 pub mod splash;
+pub mod system;
 pub mod temperatures;
 
 use ratatui::{
@@ -64,12 +65,10 @@ pub fn render(app: &mut App, frame: &mut Frame) {
     disk::render(app, frame, disk_area);
     network::render(app, frame, net_area);
     processes::render(app, frame, proc_area);
-    let theme = app.theme;
-    let fallback_color = theme.panel_color(theme.accent);
-    frame.render_widget(panel_block(" System ", fallback_color), sys_area);
+    system::render(app, frame, sys_area);
     temperatures::render(app, frame, temp_area);
 
-    render_footer(frame, footer_area, &theme);
+    render_footer(frame, footer_area, &app.theme);
 }
 
 /// Helper functions that builds a rounded, themed box wiith a title.
