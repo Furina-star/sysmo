@@ -237,6 +237,45 @@ impl App {
         self.mode = Mode::Normal;
     }
 
+    /// Opens the kill confirmation modal for the currently selected process.
+    pub fn request_kill(&mut self) {
+        if let Some(p) = self.selected_process() {
+            self.mode = Mode::ConfirmKill {
+                pid: p.pid,
+                name: p.name.clone(),
+            };
+        }
+    }
+
+    /// Opens the kill confirmation modal for a specific PID if still running.
+    pub fn request_kill_pid(&mut self, pid: u32) {
+        if let Some(p) = self.process_by_pid(pid) {
+            self.mode = Mode::ConfirmKill {
+                pid: p.pid,
+                name: p.name.clone(),
+            };
+        }
+    }
+
+    /// Sends a kill command for the pending process and closes the modal.
+    pub fn confirm_kill(&mut self) {
+        if let Mode::ConfirmKill { pid, .. } = self.mode {
+            let _ = self.commands.send(Command::Kill(pid));
+            self.mode = Mode::Normal;
+        }
+    }
+
+    /// Stores a short-lived status notice for display in the footer.
+    pub fn set_notice(&mut self, message: String) {
+        self.notice = Some((message, Instant::now()));
+    }
+
+    /// Returns the current notice if it has not expired yet.
+    pub fn active_notice(&self) -> Option<&str> {
+        let (msg, at) = self.notice.as_ref()?;
+        (at.elapsed() < NOTICE_TTL).then_some(msg.as_str())
+    }
+
     pub fn quit(&mut self) {
         self.should_quit = true;
     }

@@ -10,7 +10,7 @@ pub mod temperatures;
 
 use ratatui::{
     Frame,
-    layout::{Constraint, Layout, Rect},
+    layout::{Alignment, Constraint, Layout, Rect},
     style::{Color, Modifier, Style},
     text::{Line, Span},
     widgets::{Block, BorderType, Borders, Padding, Paragraph},
@@ -70,10 +70,14 @@ pub fn render(app: &mut App, frame: &mut Frame) {
     system::render(app, frame, sys_area);
     temperatures::render(app, frame, temp_area);
 
-    render_footer(frame, footer_area, &app.theme);
+    render_footer(frame, footer_area, &app.theme, app.active_notice());
 
-    if let Mode::Inspect { pid } = app.mode {
-        processes::render_inspect_modal(app, frame, area, pid);
+    match &app.mode {
+        Mode::Inspect { pid } => processes::render_inspect_modal(app, frame, area, *pid),
+        Mode::ConfirmKill { pid, name } => {
+            processes::render_confirm_kill_modal(app, frame, area, *pid, name);
+        }
+        _ => {}
     }
 }
 
@@ -88,8 +92,8 @@ pub fn panel_block<'a>(title: &'a str, color: Color) -> Block<'a> {
         .padding(Padding::uniform(1))
 }
 
-/// Renders the bottom action bar using Processes accent pills.
-fn render_footer(frame: &mut Frame, area: Rect, theme: &Theme) {
+/// Renders the bottom action bar using Processes accent pills and optional notice.
+fn render_footer(frame: &mut Frame, area: Rect, theme: &Theme, notice: Option<&str>) {
     let accent = theme.panel_color(Theme::PANEL_PROCESSES);
     let keycap = Style::default()
         .fg(theme.highlight_fg)
@@ -110,6 +114,24 @@ fn render_footer(frame: &mut Frame, area: Rect, theme: &Theme) {
         spans.push(Span::raw(format!(" {label}   ")));
     }
 
-    let footer = Paragraph::new(Line::from(spans)).style(Style::default().fg(theme.dim));
-    frame.render_widget(footer, area);
+    let pills = Paragraph::new(Line::from(spans)).style(Style::default().fg(theme.dim));
+
+    if let Some(msg) = notice {
+        let notice_style = Style::default().fg(accent).add_modifier(Modifier::BOLD);
+        let needed = 54 + msg.chars().count() as u16 + 2;
+        if area.width >= needed {
+            let [left, right] =
+                Layout::horizontal([Constraint::Length(54), Constraint::Min(1)]).areas(area);
+            frame.render_widget(pills, left);
+            let status = Paragraph::new(format!("{msg} "))
+                .alignment(Alignment::Right)
+                .style(notice_style);
+            frame.render_widget(status, right);
+        } else {
+            let status = Paragraph::new(format!(" {msg} ")).style(notice_style);
+            frame.render_widget(status, area);
+        }
+    } else {
+        frame.render_widget(pills, area);
+    }
 }

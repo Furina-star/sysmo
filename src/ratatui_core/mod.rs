@@ -84,7 +84,7 @@ pub fn ratatui_runner(collector: Collector, cli: Cli) -> Result<()> {
             Event::Mouse(_) => {}
             Event::Resize(_, _) => {}
             Event::Snapshot(snap) => app.apply_snapshot(*snap),
-            Event::Notice(_) => {}
+            Event::Notice(msg) => app.set_notice(msg),
             Event::Tick => {
                 if let Some(watcher) = theme_watcher.as_mut() {
                     if let Some(new_theme) = watcher.poll(Theme::dark()) {

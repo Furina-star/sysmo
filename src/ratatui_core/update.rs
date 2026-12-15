@@ -14,11 +14,23 @@ pub fn update(app: &mut App, key_event: KeyEvent) {
     }
 
     match &app.mode {
-        Mode::Inspect { .. } => match key_event.code {
-            KeyCode::Esc | KeyCode::Enter | KeyCode::Char('q') => app.close_modal(),
+        Mode::ConfirmKill { .. } => match key_event.code {
+            KeyCode::Char('y') | KeyCode::Char('Y') | KeyCode::Enter => app.confirm_kill(),
+            KeyCode::Char('n') | KeyCode::Char('N') | KeyCode::Esc | KeyCode::Char('q') => {
+                app.close_modal();
+            }
             KeyCode::F(10) => app.quit(),
             _ => {}
         },
+        Mode::Inspect { pid } => {
+            let pid = *pid;
+            match key_event.code {
+                KeyCode::Esc | KeyCode::Enter | KeyCode::Char('q') => app.close_modal(),
+                KeyCode::F(9) => app.request_kill_pid(pid),
+                KeyCode::F(10) => app.quit(),
+                _ => {}
+            }
+        }
         _ => match key_event.code {
             KeyCode::Esc | KeyCode::Char('q') | KeyCode::F(10) => app.quit(),
             KeyCode::Up | KeyCode::Char('k') => app.select_move(-1),
@@ -28,6 +40,7 @@ pub fn update(app: &mut App, key_event: KeyEvent) {
             KeyCode::Home | KeyCode::Char('g') => app.select_first(),
             KeyCode::End | KeyCode::Char('G') => app.select_last(),
             KeyCode::Enter => app.open_inspect(),
+            KeyCode::F(9) => app.request_kill(),
             _ => {}
         },
     }

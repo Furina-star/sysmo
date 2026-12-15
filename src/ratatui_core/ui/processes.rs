@@ -137,7 +137,60 @@ pub fn render_inspect_modal(app: &App, frame: &mut Frame, area: Rect, pid: u32) 
         Span::styled(" Esc ", pill),
         Span::raw(" / "),
         Span::styled(" Enter ", pill),
-        Span::raw(" Close"),
+        Span::raw(" Close   "),
+        Span::styled(" F9 ", pill),
+        Span::raw(" Kill"),
+    ]))
+    .style(Style::default().fg(app.theme.dim));
+    frame.render_widget(hint, hint_area);
+}
+
+/// Renders the confirmation modal before sending a kill signal to `pid`.
+pub fn render_confirm_kill_modal(app: &App, frame: &mut Frame, area: Rect, pid: u32, name: &str) {
+    let accent = app.theme.panel_color(Theme::PANEL_PROCESSES);
+    let modal = centered_rect(area, 56, 9);
+    let block = panel_block(" 󰒓 Confirm Kill ", accent);
+    let inner = block.inner(modal);
+
+    frame.render_widget(Clear, modal);
+    frame.render_widget(block, modal);
+
+    if inner.width == 0 || inner.height == 0 {
+        return;
+    }
+
+    let [body_area, hint_area] =
+        Layout::vertical([Constraint::Min(1), Constraint::Length(1)]).areas(inner);
+
+    let name_style = Style::default().fg(accent).add_modifier(Modifier::BOLD);
+    let body = vec![
+        Line::from(vec![
+            Span::raw("Kill process "),
+            Span::styled(name.to_owned(), name_style),
+            Span::raw(" (PID "),
+            Span::styled(pid.to_string(), name_style),
+            Span::raw(")?"),
+        ]),
+        Line::from(Span::styled(
+            "This sends a termination signal immediately.",
+            Style::default().fg(app.theme.warn),
+        )),
+    ];
+    frame.render_widget(Paragraph::new(body).wrap(Wrap { trim: false }), body_area);
+
+    let confirm_pill = Style::default()
+        .fg(app.theme.highlight_fg)
+        .bg(app.theme.bad)
+        .add_modifier(Modifier::BOLD);
+    let cancel_pill = Style::default()
+        .fg(app.theme.highlight_fg)
+        .bg(accent)
+        .add_modifier(Modifier::BOLD);
+    let hint = Paragraph::new(Line::from(vec![
+        Span::styled(" y / Enter ", confirm_pill),
+        Span::raw(" Confirm   "),
+        Span::styled(" n / Esc ", cancel_pill),
+        Span::raw(" Cancel"),
     ]))
     .style(Style::default().fg(app.theme.dim));
     frame.render_widget(hint, hint_area);
