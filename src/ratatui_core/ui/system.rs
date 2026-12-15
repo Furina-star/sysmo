@@ -18,8 +18,8 @@ use crate::{
     utils::theme::Theme,
 };
 
-/// Minimum width reserved for the 5 metadata rows before hiding artwork.
-const MIN_INFO_WIDTH: u16 = 26;
+/// Minimum width reserved for the metadata rows before hiding artwork.
+const MIN_INFO_WIDTH: u16 = 28;
 
 /// Maximum byte size allowed for `~/.config/sysmo/art.txt`.
 const MAX_CUSTOM_ART_BYTES: u64 = 64 * 1024;
@@ -27,14 +27,17 @@ const MAX_CUSTOM_ART_BYTES: u64 = 64 * 1024;
 /// Static host metadata collected once at startup for the System panel.
 #[derive(Debug, Clone)]
 pub struct SystemMeta {
+    pub user: String,
     pub kernel: String,
     pub packages: String,
     pub shell: String,
+    pub wm: String,
     pub custom_art: Option<Vec<String>>,
+    pub fastfetch_art: Option<Vec<String>>,
 }
 
 impl SystemMeta {
-    /// Collects kernel version, installed package count, shell, and optional custom art once.
+    /// Collects static host details and optional custom or fastfetch artwork once.
     pub fn collect() -> Self {
         let kernel = sysinfo::System::kernel_version()
             .ok()
@@ -42,10 +45,13 @@ impl SystemMeta {
             .unwrap_or_else(|| "—".to_owned());
 
         Self {
+            user: detect_user(),
             kernel,
             packages: detect_packages(),
             shell: detect_shell(),
+            wm: detect_wm(),
             custom_art: load_custom_art(),
+            fastfetch_art: detect_fastfetch_art(),
         }
     }
 }
@@ -62,27 +68,38 @@ pub fn render(app: &App, frame: &mut Frame, area: Rect) {
         return;
     }
 
-    let os = format_os(&app.snapshot.sys.os);
-    let uptime = format_uptime(app.snapshot.sys.uptime_in_secs);
+    let available_art_w = inner.width.saturating_sub(MIN_INFO_WIDTH + 4);
+    let lines = build_info_lines(app, panel_color, inner.height as usize);
 
-    let lines = vec![
-        info_row("OS", os, panel_color),
-        info_row("Kernel", &app.sys_meta.kernel, panel_color),
-        info_row("Uptime", &uptime, panel_color),
-        info_row("Packages", &app.sys_meta.packages, panel_color),
-        info_row("Shell", &app.sys_meta.shell, panel_color),
-    ];
+    // Art priority: user art.txt -> fitting fastfetch logo -> sized built-in logo.
+    if let Some(custom) = app.sys_meta.custom_art.as_deref()
+        && let (w, _) = art_dimensions(custom)
+        && should_show_art(inner, w)
+    {
+        render_split(frame, inner, lines, custom, panel_color);
+        return;
+    }
 
-    if let Some(custom) = app.sys_meta.custom_art.as_deref() {
-        render_with_art(frame, inner, lines, custom, panel_color);
+    if let Some(ff) = app.sys_meta.fastfetch_art.as_deref()
+        && let (w, h) = art_dimensions(ff)
+        && h <= inner.height
+        && should_show_art(inner, w)
+    {
+        render_split(frame, inner, lines, ff, panel_color);
+        return;
+    }
+
+    let builtin = distro_art::for_os_sized(&app.snapshot.sys.os, available_art_w, inner.height);
+    let (builtin_w, _) = art_dimensions(builtin);
+    if should_show_art(inner, builtin_w) {
+        render_split(frame, inner, lines, builtin, panel_color);
     } else {
-        let art = distro_art::for_os(&app.snapshot.sys.os);
-        render_with_art(frame, inner, lines, art, panel_color);
+        render_info_centered(frame, inner, lines);
     }
 }
 
-/// Renders the metadata rows alongside artwork when `inner` is large enough.
-fn render_with_art<T: AsRef<str>>(
+/// Splits `inner` horizontally to show vertically centered metadata on left and artwork on right.
+fn render_split<T: AsRef<str>>(
     frame: &mut Frame,
     inner: Rect,
     info_lines: Vec<Line<'static>>,
@@ -90,19 +107,111 @@ fn render_with_art<T: AsRef<str>>(
     color: Color,
 ) {
     let (art_w, _) = art_dimensions(art);
+    let [info_area, art_area] = Layout::horizontal([
+        Constraint::Min(MIN_INFO_WIDTH),
+        Constraint::Length(art_w + 4),
+    ])
+    .areas(inner);
 
-    if should_show_art(inner, art_w) {
-        let [info_area, art_area] = Layout::horizontal([
-            Constraint::Min(MIN_INFO_WIDTH),
-            Constraint::Length(art_w + 4),
-        ])
-        .areas(inner);
+    render_info_centered(frame, info_area, info_lines);
+    render_art(frame, art_area, art, color);
+}
 
-        frame.render_widget(Paragraph::new(info_lines), info_area);
-        render_art(frame, art_area, art, color);
-    } else {
-        frame.render_widget(Paragraph::new(info_lines), inner);
+/// Vertically centers the metadata lines inside `area`.
+fn render_info_centered(frame: &mut Frame, area: Rect, lines: Vec<Line<'static>>) {
+    let info_h = lines.len().min(area.height as usize) as u16;
+    let y = area.y + area.height.saturating_sub(info_h) / 2;
+    let target = Rect {
+        x: area.x,
+        y,
+        width: area.width,
+        height: info_h,
+    };
+
+    frame.render_widget(Paragraph::new(lines), target);
+}
+
+/// Builds header, core host rows, and optional WM/CPU rows to fit `max_rows`.
+fn build_info_lines(app: &App, panel_color: Color, max_rows: usize) -> Vec<Line<'static>> {
+    let os = format_os(&app.snapshot.sys.os);
+    let uptime = format_uptime(app.snapshot.sys.uptime_in_secs);
+
+    let mut rows = vec![
+        icon_row("", "OS", os, panel_color),
+        icon_row("", "Kernel", &app.sys_meta.kernel, panel_color),
+        icon_row("", "Uptime", &uptime, panel_color),
+        icon_row("", "Packages", &app.sys_meta.packages, panel_color),
+        icon_row("", "Shell", &app.sys_meta.shell, panel_color),
+    ];
+
+    if !app.sys_meta.wm.is_empty() && rows.len() < max_rows {
+        rows.push(icon_row("", "WM", &app.sys_meta.wm, panel_color));
     }
+
+    let cpu = format_cpu_brand(&app.snapshot.cpu_brand);
+    if !cpu.is_empty() && rows.len() < max_rows {
+        rows.push(icon_row("", "CPU", &cpu, panel_color));
+    }
+
+    let header = format_user_host(&app.sys_meta.user, &app.snapshot.sys.hostname);
+    if !header.is_empty() && rows.len() + 2 <= max_rows {
+        let rule = "─".repeat(header.chars().count().clamp(12, 26));
+        let mut with_header = Vec::with_capacity(rows.len() + 2);
+        with_header.push(Line::from(Span::styled(
+            header,
+            Style::default()
+                .fg(panel_color)
+                .add_modifier(Modifier::BOLD),
+        )));
+        with_header.push(Line::from(Span::styled(
+            rule,
+            Style::default().fg(app.theme.dim),
+        )));
+        with_header.extend(rows);
+        return with_header;
+    }
+
+    rows
+}
+
+/// Formats one icon-prefixed, aligned label-value row for the System panel.
+fn icon_row(icon: &str, label: &str, value: &str, label_color: Color) -> Line<'static> {
+    Line::from(vec![
+        Span::styled(
+            format!("{icon} {label:<9}"),
+            Style::default()
+                .fg(label_color)
+                .add_modifier(Modifier::BOLD),
+        ),
+        Span::raw(value.to_owned()),
+    ])
+}
+
+/// Joins non-empty user and hostname into `user@hostname`.
+fn format_user_host(user: &str, host: &str) -> String {
+    match (user.is_empty(), host.is_empty()) {
+        (false, false) => format!("{user}@{host}"),
+        (false, true) => user.to_owned(),
+        (true, false) => host.to_owned(),
+        (true, true) => String::new(),
+    }
+}
+
+/// Shortens verbose CPU brand strings for compact single-line display.
+fn format_cpu_brand(raw: &str) -> String {
+    let mut s = raw
+        .replace("(R)", "")
+        .replace("(TM)", "")
+        .replace(" with Radeon Graphics", "");
+
+    if let Some((head, _)) = s.split_once(" @ ") {
+        s = head.to_owned();
+    }
+    if let Some(stripped) = s.trim().strip_suffix(" CPU") {
+        s = stripped.to_owned();
+    }
+
+    s.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// Computes the `(width, height)` bounding box of an ASCII art slice.
@@ -170,6 +279,51 @@ fn load_custom_art_from_path(path: &Path) -> Option<Vec<String>> {
     parse_custom_art(&contents)
 }
 
+/// Extracts the user's configured `fastfetch` logo as plain text when `fastfetch` is installed.
+fn detect_fastfetch_art() -> Option<Vec<String>> {
+    let output = Command::new("fastfetch")
+        .args([
+            "-s",
+            "break",
+            "--pipe",
+            "true",
+            "--logo-padding-right",
+            "0",
+            "--logo-padding-left",
+            "0",
+        ])
+        .output()
+        .ok()?;
+
+    if !output.status.success() {
+        return None;
+    }
+
+    let clean = strip_ansi(&String::from_utf8_lossy(&output.stdout));
+    parse_custom_art(&clean)
+}
+
+/// Strips ANSI CSI escape sequences (`ESC [ ...`) from command output.
+fn strip_ansi(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    let mut chars = input.chars().peekable();
+
+    while let Some(ch) = chars.next() {
+        if ch == '\x1b' && chars.peek() == Some(&'[') {
+            chars.next();
+            for seq_ch in chars.by_ref() {
+                if ('@'..='~').contains(&seq_ch) {
+                    break;
+                }
+            }
+            continue;
+        }
+        out.push(ch);
+    }
+
+    out
+}
+
 /// Normalizes custom art lines while keeping leading alignment spaces and internal blank lines.
 fn parse_custom_art(contents: &str) -> Option<Vec<String>> {
     let mut lines: Vec<String> = contents.lines().map(|l| l.trim_end().to_owned()).collect();
@@ -182,19 +336,6 @@ fn parse_custom_art(contents: &str) -> Option<Vec<String>> {
     }
 
     (!lines.is_empty()).then_some(lines)
-}
-
-/// Formats one aligned label-value row for the System panel.
-fn info_row(label: &str, value: &str, label_color: Color) -> Line<'static> {
-    Line::from(vec![
-        Span::styled(
-            format!("{label:<10}"),
-            Style::default()
-                .fg(label_color)
-                .add_modifier(Modifier::BOLD),
-        ),
-        Span::raw(value.to_owned()),
-    ])
 }
 
 /// Cleans `sysinfo` OS strings like `"Linux (Arch Linux rolling)"` for display.
@@ -226,6 +367,34 @@ fn format_uptime(secs: u64) -> String {
     } else {
         format!("{mins}m")
     }
+}
+
+/// Reads the current username from `$USER` or `$LOGNAME`.
+fn detect_user() -> String {
+    std::env::var("USER")
+        .ok()
+        .filter(|s| !s.is_empty())
+        .or_else(|| std::env::var("LOGNAME").ok().filter(|s| !s.is_empty()))
+        .unwrap_or_default()
+}
+
+/// Reads the active desktop or window manager from session environment variables.
+fn detect_wm() -> String {
+    let raw = std::env::var("XDG_CURRENT_DESKTOP")
+        .ok()
+        .filter(|s| !s.is_empty())
+        .or_else(|| {
+            std::env::var("DESKTOP_SESSION")
+                .ok()
+                .filter(|s| !s.is_empty())
+        })
+        .unwrap_or_default();
+
+    raw.split(':')
+        .rev()
+        .find(|part| !part.trim().is_empty())
+        .map(|part| part.trim().to_owned())
+        .unwrap_or_default()
 }
 
 /// Counts installed packages via fast package-database reads before falling back to `rpm`.
@@ -346,8 +515,9 @@ mod tests {
     use ratatui::layout::Rect;
 
     use super::{
-        art_dimensions, count_apk_installed, count_dpkg_status, format_os, format_uptime,
-        load_custom_art_from_path, parse_custom_art, parse_shell_version, should_show_art,
+        art_dimensions, count_apk_installed, count_dpkg_status, format_cpu_brand, format_os,
+        format_uptime, load_custom_art_from_path, parse_custom_art, parse_shell_version,
+        should_show_art, strip_ansi,
     };
 
     /// Verifies uptime formatting across minute, hour, and day boundaries.
@@ -457,5 +627,25 @@ V:1.36.1-r29
 
         assert_eq!(art_dimensions(&static_art), (5, 2));
         assert_eq!(art_dimensions(&owned_art), (5, 2));
+    }
+
+    /// Verifies ANSI CSI escape sequences are stripped without altering ASCII art.
+    #[test]
+    fn strips_ansi_escape_sequences() {
+        let raw = "\x1b[36m   /\\\x1b[0m\n\x1b[1;34m  /__\\\x1b[0m";
+        assert_eq!(strip_ansi(raw), "   /\\\n  /__\\");
+    }
+
+    /// Verifies verbose CPU vendor suffixes and clock suffixes are stripped cleanly.
+    #[test]
+    fn formats_cpu_brand_cleanly() {
+        assert_eq!(
+            format_cpu_brand("AMD Ryzen 5 5500U with Radeon Graphics"),
+            "AMD Ryzen 5 5500U"
+        );
+        assert_eq!(
+            format_cpu_brand("12th Gen Intel(R) Core(TM) i7-12700H CPU @ 2.30GHz"),
+            "12th Gen Intel Core i7-12700H"
+        );
     }
 }

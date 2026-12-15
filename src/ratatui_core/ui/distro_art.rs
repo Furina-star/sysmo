@@ -273,6 +273,216 @@ pub(super) const ART_LINUX: &[&str] = &[
     r#"\___)=(___/"#,
 ];
 
+/// Enlarged Arch Linux ASCII logo.
+pub(super) const ART_ARCH_LARGE: &[&str] = &[
+    r#"          /\"#,
+    r#"         /  \"#,
+    r#"        /    \"#,
+    r#"       /\     \"#,
+    r#"      /        \"#,
+    r#"     /          \"#,
+    r#"    /     ,,     \"#,
+    r#"   /    /    \    \"#,
+    r#"  /    |      |    \"#,
+    r#" /   .-'      '-.  -\"#,
+    r#"/_.-'            '-._\"#,
+];
+
+/// Enlarged CachyOS ASCII logo.
+pub(super) const ART_CACHY_LARGE: &[&str] = &[
+    r#"       .------------."#,
+    r#"     /   ___________/o"#,
+    r#"    /   /        o"#,
+    r#"   /   /"#,
+    r#"  |   |         o"#,
+    r#"  |   |"#,
+    r#"   \   \___________"#,
+    r#"    \______________\"#,
+    r#"          o"#,
+    r#"              o"#,
+];
+
+/// Enlarged EndeavourOS ASCII logo.
+pub(super) const ART_ENDEAVOUR_LARGE: &[&str] = &[
+    r#"          /\"#,
+    r#"         // \\"#,
+    r#"        //   \\"#,
+    r#"       //     \\"#,
+    r#"      //       \\"#,
+    r#"     //         \\"#,
+    r#"    //           \\"#,
+    r#"   //_____________\\"#,
+    r#"   \_______________/"#,
+    r#"     ~~~~~~~~~~~~~"#,
+];
+
+/// Enlarged Gentoo ASCII logo.
+pub(super) const ART_GENTOO_LARGE: &[&str] = &[
+    r#"      .------------."#,
+    r#"    /   .--------.   \"#,
+    r#"   |   /   .---.  \   |"#,
+    r#"    \  \   \ o /  /  /"#,
+    r#"     \  \   '-'  /  /"#,
+    r#"      >         /  /"#,
+    r#"     /   .-----'  /"#,
+    r#"    /   /______.-'"#,
+    r#"   /   /"#,
+    r#"  (___/"#,
+];
+
+/// Enlarged Kali Linux ASCII logo.
+pub(super) const ART_KALI_LARGE: &[&str] = &[
+    r#"     ,--------------."#,
+    r#"    /   __________   \"#,
+    r#"    \__/     /   /___/"#,
+    r#"            /   /"#,
+    r#"           /   /"#,
+    r#"          /   /"#,
+    r#"     ____/   /____"#,
+    r#"    /_____________/\"#,
+    r#"                 \/"#,
+    r#"         KALI"#,
+];
+
+/// Enlarged Pop!_OS ASCII logo.
+pub(super) const ART_POPOS_LARGE: &[&str] = &[
+    r#"    _____    ___"#,
+    r#"   |  __ \  /  /"#,
+    r#"   | |__) |/  /"#,
+    r#"   |  ___//  /"#,
+    r#"   | |   (__/"#,
+    r#"   | |"#,
+    r#"   |_|     ()"#,
+    r#"  =============="#,
+    r#"   ============="#,
+    r#"    ==========="#,
+];
+
+/// Enlarged Linux Mint ASCII logo.
+pub(super) const ART_MINT_LARGE: &[&str] = &[
+    r#"   .------------------."#,
+    r#"   |   __        __   |"#,
+    r#"   |  |  \      /  |  |"#,
+    r#"   |  |   \    /   |  |"#,
+    r#"   |  | |\ \  / /| |  |"#,
+    r#"   |  | | \ \/ / | |  |"#,
+    r#"   |  | |  \__/  | |  |"#,
+    r#"   |  |_|        |_|  |"#,
+    r#"   |                  |"#,
+    r#"   '------------------'"#,
+];
+
+/// Enlarged Ubuntu ASCII logo.
+pub(super) const ART_UBUNTU_LARGE: &[&str] = &[
+    r#"        .-------."#,
+    r#"     .-'   (O)   '-."#,
+    r#"   .'   .-------.   '."#,
+    r#"  /    /         \    \"#,
+    r#" ( O )             ( O )"#,
+    r#" ( O )             ( O )"#,
+    r#"  \    \         /    /"#,
+    r#"   '.   '-------'   .'"#,
+    r#"     '-.   (O)   .-'"#,
+    r#"        '-------'"#,
+];
+
+/// Enlarged Debian ASCII logo.
+pub(super) const ART_DEBIAN_LARGE: &[&str] = &[
+    r#"       _,met$$$$$gg."#,
+    r#"    ,g$$$$$$$$$$$$$$$P."#,
+    r#"  ,g$$P""       """Y$$."."#,
+    r#" ,$$P'              `$$$."#,
+    r#"',$$P       ,ggs.     `$$b"#,
+    r#"`d$$'     ,$P"'   .    $$$"#,
+    r#" $$P      d$'     ,    $$P"#,
+    r#" $$:      $$.   -    ,d$$'"#,
+    r#" $$;      Y$b._   _,d$P'"#,
+    r#"  Y$$.    `.`"Y$$$$P"'"#,
+    r#"   `$$b      "-.__"#,
+];
+
+/// Enlarged Fedora ASCII logo.
+pub(super) const ART_FEDORA_LARGE: &[&str] = &[
+    r#"        .---------."#,
+    r#"      .'   .-----. '."#,
+    r#"     /   .'       '. \"#,
+    r#"    |   |    .--.   | |"#,
+    r#"    |   |   |    |  | |"#,
+    r#"    |   |   '--' |  | |"#,
+    r#"    |   |        |  | |"#,
+    r#"     \   '.____.'   / /"#,
+    r#"      '.          .' /"#,
+    r#"        '--------'"#,
+];
+
+/// Enlarged openSUSE ASCII logo.
+pub(super) const ART_OPENSUSE_LARGE: &[&str] = &[
+    r#"        .----------."#,
+    r#"      .'   .------. '."#,
+    r#"     /    /        \  \"#,
+    r#"    |    |  (o)   ) |  |"#,
+    r#"    |    |        / /  |"#,
+    r#"     \    '------' /  /"#,
+    r#"      '.    ______.' /"#,
+    r#"        '.          /"#,
+    r#"          '--------'"#,
+];
+
+/// Enlarged NixOS ASCII logo.
+pub(super) const ART_NIXOS_LARGE: &[&str] = &[
+    r#"       \\    \\  //"#,
+    r#"      ==\\____\\//==","#,
+    r#"        //      \\"#,
+    r#"     ==//        \\==","#,
+    r#"      //          \\"#,
+    r#"      \\          //"#,
+    r#"     ==\\        //==","#,
+    r#"        \\      //"#,
+    r#"      ==//\\____\\==","#,
+    r#"       //    \\  \\"#,
+];
+
+/// Enlarged macOS ASCII logo.
+pub(super) const ART_MACOS_LARGE: &[&str] = &[
+    r#"           .:'"#,
+    r#"       __ :'__"#,
+    r#"    .'`__`-'__``."#,
+    r#"   :__________.-'"#,
+    r#"   :_________:"#,
+    r#"   :_________`-;"#,
+    r#"    `.__.-.__.'"#,
+    r#"     `._____.'"#,
+    r#"      `-----'"#,
+    r#"       `---'"#,
+];
+
+/// Enlarged Windows ASCII logo.
+pub(super) const ART_WINDOWS_LARGE: &[&str] = &[
+    r#"   +--------+--------+"#,
+    r#"   |        |        |"#,
+    r#"   |        |        |"#,
+    r#"   |        |        |"#,
+    r#"   +--------+--------+"#,
+    r#"   |        |        |"#,
+    r#"   |        |        |"#,
+    r#"   |        |        |"#,
+    r#"   +--------+--------+"#,
+];
+
+/// Enlarged generic Linux Tux ASCII logo.
+pub(super) const ART_LINUX_LARGE: &[&str] = &[
+    r#"         .----."#,
+    r#"        | o_o  |"#,
+    r#"        | :_/  |"#,
+    r#"       //    \ \"#,
+    r#"      //      \ \"#,
+    r#"     (|        | )"#,
+    r#"     (|        | )"#,
+    r#"    /'\_    _/`\"#,
+    r#"   /___)===(___/\"#,
+    r#"   \___)   (___/"#,
+];
+
 /// Picks a compact built-in ASCII logo matching the detected OS string.
 pub fn for_os(os: &str) -> &'static [&'static str] {
     let lower = os.to_ascii_lowercase();
@@ -342,6 +552,81 @@ pub fn for_os(os: &str) -> &'static [&'static str] {
     }
 }
 
+/// Picks a larger built-in logo when available, keeping compact-only distros on their own logo.
+fn for_os_large(os: &str) -> Option<&'static [&'static str]> {
+    let lower = os.to_ascii_lowercase();
+
+    if lower.contains("cachy") {
+        Some(ART_CACHY_LARGE)
+    } else if lower.contains("endeavour") {
+        Some(ART_ENDEAVOUR_LARGE)
+    } else if lower.contains("garuda")
+        || lower.contains("manjaro")
+        || lower.contains("artix")
+        || lower.contains("steamos")
+    {
+        None
+    } else if lower.contains("arch") {
+        Some(ART_ARCH_LARGE)
+    } else if lower.contains("pop!_os")
+        || lower.contains("pop_os")
+        || lower.contains("pop-os")
+        || lower.contains("pop os")
+    {
+        Some(ART_POPOS_LARGE)
+    } else if lower.contains("mint") {
+        Some(ART_MINT_LARGE)
+    } else if lower.contains("elementary") || lower.contains("zorin") {
+        None
+    } else if lower.contains("kali") {
+        Some(ART_KALI_LARGE)
+    } else if lower.contains("ubuntu") {
+        Some(ART_UBUNTU_LARGE)
+    } else if lower.contains("debian") || lower.contains("raspbian") {
+        Some(ART_DEBIAN_LARGE)
+    } else if lower.contains("fedora") || lower.contains("nobara") || lower.contains("bazzite") {
+        Some(ART_FEDORA_LARGE)
+    } else if lower.contains("gentoo") {
+        Some(ART_GENTOO_LARGE)
+    } else if lower.contains("opensuse") || lower.contains("suse") {
+        Some(ART_OPENSUSE_LARGE)
+    } else if lower.contains("alpine")
+        || lower.contains("void")
+        || lower.contains("slackware")
+        || lower.contains("centos")
+        || lower.contains("rocky")
+        || lower.contains("alma")
+        || lower.contains("red hat")
+        || lower.contains("rhel")
+        || lower.contains("freebsd")
+        || lower.contains("openbsd")
+        || lower.contains("netbsd")
+    {
+        None
+    } else if lower.contains("nixos") || lower.contains("nix") {
+        Some(ART_NIXOS_LARGE)
+    } else if lower.contains("macos") || lower.contains("darwin") {
+        Some(ART_MACOS_LARGE)
+    } else if lower.contains("windows") {
+        Some(ART_WINDOWS_LARGE)
+    } else {
+        Some(ART_LINUX_LARGE)
+    }
+}
+
+/// Returns the enlarged distro logo if it fits `(max_w, max_h)`, otherwise the compact logo.
+pub fn for_os_sized(os: &str, max_w: u16, max_h: u16) -> &'static [&'static str] {
+    if let Some(large) = for_os_large(os) {
+        let w = large.iter().map(|l| l.chars().count()).max().unwrap_or(0);
+        let h = large.len();
+        if w <= usize::from(max_w) && h <= usize::from(max_h) {
+            return large;
+        }
+    }
+
+    for_os(os)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -409,5 +694,48 @@ mod tests {
             let max_w = art.iter().map(|l| l.chars().count()).max().unwrap_or(0);
             assert!(max_w <= 16, "{name} logo exceeds 16 cols ({max_w})");
         }
+    }
+
+    /// Verifies every enlarged built-in logo fits within the large panel bounds.
+    #[test]
+    fn all_large_logos_fit_bounds() {
+        let all: &[(&str, &[&str])] = &[
+            ("arch_large", ART_ARCH_LARGE),
+            ("cachy_large", ART_CACHY_LARGE),
+            ("endeavour_large", ART_ENDEAVOUR_LARGE),
+            ("gentoo_large", ART_GENTOO_LARGE),
+            ("kali_large", ART_KALI_LARGE),
+            ("popos_large", ART_POPOS_LARGE),
+            ("mint_large", ART_MINT_LARGE),
+            ("ubuntu_large", ART_UBUNTU_LARGE),
+            ("debian_large", ART_DEBIAN_LARGE),
+            ("fedora_large", ART_FEDORA_LARGE),
+            ("opensuse_large", ART_OPENSUSE_LARGE),
+            ("nixos_large", ART_NIXOS_LARGE),
+            ("macos_large", ART_MACOS_LARGE),
+            ("windows_large", ART_WINDOWS_LARGE),
+            ("linux_large", ART_LINUX_LARGE),
+        ];
+
+        for (name, art) in all {
+            assert!(
+                art.len() <= 12,
+                "{name} logo exceeds 12 lines ({})",
+                art.len()
+            );
+            let max_w = art.iter().map(|l| l.chars().count()).max().unwrap_or(0);
+            assert!(max_w <= 26, "{name} logo exceeds 26 cols ({max_w})");
+        }
+    }
+
+    /// Verifies sized lookup picks enlarged art when room allows and compact art otherwise.
+    #[test]
+    fn for_os_sized_picks_large_or_compact() {
+        assert_eq!(
+            for_os_sized("Linux (Arch Linux rolling)", 26, 12),
+            ART_ARCH_LARGE
+        );
+        assert_eq!(for_os_sized("Linux (Arch Linux rolling)", 20, 8), ART_ARCH);
+        assert_eq!(for_os_sized("Manjaro Linux", 26, 12), ART_MANJARO);
     }
 }
