@@ -5,7 +5,7 @@ use ratatui::{
     Frame,
     layout::{Constraint, Layout, Rect},
     style::Style,
-    widgets::{Block, BorderType, Borders, Paragraph},
+    widgets::{Block, BorderType, Borders, Padding, Paragraph},
 };
 
 use crate::ratatui_core::app::App;
@@ -75,6 +75,7 @@ pub fn panel_block<'a>(title: &'a str, theme: &Theme) -> Block<'a> {
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
         .border_style(Style::default().fg(theme.dim))
+        .padding(Padding::uniform(1))
 }
 
 fn render_footer(frame: &mut Frame, area: Rect, theme: &Theme) {

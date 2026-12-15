@@ -2,7 +2,6 @@ use ratatui::{
     Frame,
     layout::{Constraint, Layout, Rect},
     style::{Modifier, Style},
-    symbols,
     text::{Line, Span},
     widgets::{LineGauge, Paragraph, Sparkline},
 };
@@ -95,7 +94,8 @@ fn render_cores(app: &App, frame: &mut Frame, area: Rect) {
         let gauge = LineGauge::default()
             .ratio(ratio)
             .label(label)
-            .line_set(symbols::line::THICK)
+            .filled_symbol("█")
+            .unfilled_symbol("░")
             .filled_style(Style::default().fg(bar_color))
             .unfilled_style(Style::default().fg(app.theme.dim));
 
