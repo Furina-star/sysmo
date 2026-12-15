@@ -66,9 +66,16 @@ fn render_summary(app: &App, frame: &mut Frame, area: Rect, panel_color: Color) 
             .iter()
             .copied()
             .fold(f64::from(total), f64::max);
-        let badge = Paragraph::new(format!("peak {:.0}% ", peak))
-            .alignment(Alignment::Right)
-            .style(Style::default().fg(theme.dim));
+        let badge_line = Line::from(vec![
+            Span::styled("peak ", Style::default().fg(panel_color)),
+            Span::styled(
+                format!("{:.0}% ", peak),
+                Style::default()
+                    .fg(theme.level(peak))
+                    .add_modifier(Modifier::BOLD),
+            ),
+        ]);
+        let badge = Paragraph::new(badge_line).alignment(Alignment::Right);
         frame.render_widget(badge, peak_area);
     } else {
         frame.render_widget(Paragraph::new(lines), area);
