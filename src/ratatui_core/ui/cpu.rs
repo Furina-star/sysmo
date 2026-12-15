@@ -3,7 +3,7 @@ use ratatui::{
     layout::{Constraint, Layout, Rect},
     style::{Modifier, Style},
     text::{Line, Span},
-    widgets::Paragraph,
+    widgets::{Paragraph, Sparkline},
 };
 
 use crate::ratatui_core::{app::App, ui::panel_block};
@@ -22,10 +22,11 @@ pub fn render(app: &App, frame: &mut Frame, area: Rect) {
         Layout::horizontal([Constraint::Percentage(45), Constraint::Percentage(55)]).areas(inner);
 
     // Split the left column into top and bottom.
-    let [summary_area, _sparkline_area] =
+    let [summary_area, sparkline_area] =
         Layout::vertical([Constraint::Length(3), Constraint::Min(0)]).areas(left_col);
 
     render_summary(app, frame, summary_area);
+    render_sparkline(app, frame, sparkline_area);
 }
 
 /// Renders the bold total CPU percentage and the 1m / 5m / 15m load averages.
@@ -52,4 +53,21 @@ fn render_summary(app: &App, frame: &mut Frame, area: Rect) {
 
     let paragraph = Paragraph::new(lines);
     frame.render_widget(paragraph, area);
+}
+
+/// Renders the CPU usage history as a vertical bar sparkline.
+fn render_sparkline(app: &App, frame: &mut Frame, area: Rect) {
+    let data: Vec<u64> = app
+        .history
+        .cpu_total
+        .iter()
+        .map(|v| v.round() as u64)
+        .collect();
+
+    let sparkline = Sparkline::default()
+        .data(&data)
+        .max(100)
+        .style(Style::default().fg(app.theme.accent));
+
+    frame.render_widget(sparkline, area);
 }
