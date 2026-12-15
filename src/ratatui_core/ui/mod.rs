@@ -1,5 +1,6 @@
 pub mod cpu;
 pub mod disk;
+mod distro_art;
 pub mod memory;
 pub mod network;
 pub mod processes;

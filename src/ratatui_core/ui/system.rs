@@ -1,4 +1,4 @@
-//! Renders the System panel with host metadata and live uptime.
+//! Renders the System panel with host metadata, live uptime, and distro artwork.
 
 use std::fs;
 use std::path::Path;
@@ -6,16 +6,20 @@ use std::process::Command;
 
 use ratatui::{
     Frame,
-    layout::Rect,
+    layout::{Constraint, Layout, Rect},
     style::{Color, Modifier, Style},
     text::{Line, Span},
     widgets::Paragraph,
 };
 
+use super::distro_art;
 use crate::{
     ratatui_core::{app::App, ui::panel_block},
     utils::theme::Theme,
 };
+
+/// Minimum width reserved for the 5 metadata rows before hiding artwork.
+const MIN_INFO_WIDTH: u16 = 26;
 
 /// Static host metadata collected once at startup for the System panel.
 #[derive(Debug, Clone)]
@@ -64,7 +68,56 @@ pub fn render(app: &App, frame: &mut Frame, area: Rect) {
         info_row("Shell", &app.sys_meta.shell, panel_color),
     ];
 
-    frame.render_widget(Paragraph::new(lines), inner);
+    let art = distro_art::for_os(&app.snapshot.sys.os);
+    let (art_w, _) = art_dimensions(art);
+
+    if should_show_art(inner, art_w) {
+        let [info_area, art_area] = Layout::horizontal([
+            Constraint::Min(MIN_INFO_WIDTH),
+            Constraint::Length(art_w + 4),
+        ])
+        .areas(inner);
+
+        frame.render_widget(Paragraph::new(lines), info_area);
+        render_art(frame, art_area, art, panel_color);
+    } else {
+        frame.render_widget(Paragraph::new(lines), inner);
+    }
+}
+
+/// Computes the `(width, height)` bounding box of an ASCII art slice.
+fn art_dimensions(lines: &[&str]) -> (u16, u16) {
+    let width = lines
+        .iter()
+        .map(|l| l.chars().count())
+        .max()
+        .unwrap_or(0)
+        .min(u16::MAX as usize) as u16;
+    let height = lines.len().min(u16::MAX as usize) as u16;
+    (width, height)
+}
+
+/// Checks whether the inner panel area can cleanly fit both metadata and artwork.
+fn should_show_art(inner: Rect, art_w: u16) -> bool {
+    inner.width >= MIN_INFO_WIDTH + art_w + 4 && inner.height >= 5
+}
+
+/// Centers and renders ASCII artwork left-aligned inside `area` to preserve line spacing.
+fn render_art(frame: &mut Frame, area: Rect, lines: &[&str], color: Color) {
+    let (art_w, art_h) = art_dimensions(lines);
+    let centered = Rect {
+        x: area.x + area.width.saturating_sub(art_w) / 2,
+        y: area.y + area.height.saturating_sub(art_h) / 2,
+        width: art_w.min(area.width),
+        height: art_h.min(area.height),
+    };
+
+    let styled_lines: Vec<Line<'_>> = lines
+        .iter()
+        .map(|&line| Line::from(Span::styled(line, Style::default().fg(color))))
+        .collect();
+
+    frame.render_widget(Paragraph::new(styled_lines), centered);
 }
 
 /// Formats one aligned label-value row for the System panel.
@@ -224,8 +277,11 @@ fn parse_shell_version(name: &str, stdout: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    use ratatui::layout::Rect;
+
     use super::{
         count_apk_installed, count_dpkg_status, format_os, format_uptime, parse_shell_version,
+        should_show_art,
     };
 
     /// Verifies uptime formatting across minute, hour, and day boundaries.
@@ -290,5 +346,13 @@ P:busybox
 V:1.36.1-r29
 ";
         assert_eq!(count_apk_installed(apk), 2);
+    }
+
+    /// Verifies artwork hides when the panel width or height is too small.
+    #[test]
+    fn hides_art_when_panel_too_narrow() {
+        assert!(!should_show_art(Rect::new(0, 0, 30, 8), 14));
+        assert!(!should_show_art(Rect::new(0, 0, 50, 4), 14));
+        assert!(should_show_art(Rect::new(0, 0, 50, 8), 14));
     }
 }
