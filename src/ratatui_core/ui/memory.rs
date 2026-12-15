@@ -67,15 +67,23 @@ fn bytes_to_gib(bytes: u64) -> f64 {
 fn render_graph(app: &App, frame: &mut Frame, area: Rect) {
     let values: Vec<f64> = app.history.mem_used.iter().copied().collect();
 
-    // Scale the Y-axis to the recent peak so steady RAM still shows a visible wave contour.
     let peak = values.iter().copied().fold(0.0_f64, f64::max);
     let y_max = (peak * 1.35).clamp(30.0, 100.0);
+
+    let accent = match app.theme.accent {
+        Color::Rgb(_, _, _) => app.theme.accent,
+        _ => Color::Rgb(180, 130, 255),
+    };
+    let surface = match app.theme.surface {
+        Color::Rgb(_, _, _) => app.theme.surface,
+        _ => Color::Rgb(24, 18, 38),
+    };
 
     let graph = AreaGraph {
         values: &values,
         y_max,
-        accent: app.theme.accent,
-        surface: app.theme.surface,
+        accent,
+        surface,
     };
 
     frame.render_widget(graph, area);
@@ -97,9 +105,8 @@ impl AreaGraph<'_> {
         } else if py == top_py {
             Some(self.accent)
         } else {
-            // Fade from darker near the bottom (0.12) to brighter just under the ridge (0.44).
             let ratio = py as f32 / top_py.max(1) as f32;
-            Some(Theme::blend(self.surface, self.accent, 0.12 + 0.32 * ratio))
+            Some(Theme::blend(self.surface, self.accent, 0.15 + 0.45 * ratio))
         }
     }
 }
