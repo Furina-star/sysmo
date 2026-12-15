@@ -1,13 +1,14 @@
-//! Renders the Disk panel with aggregate space usage, per-mount gauges, and I/O sparkline.
+//! Renders the Disk panel with space usage, live R/W throughput, Braille I/O curve, and per-mount gauges.
 
 use ratatui::{
     Frame,
-    layout::{Constraint, Layout, Rect},
+    layout::{Alignment, Constraint, Layout, Rect},
     style::{Color, Modifier, Style},
     text::{Line, Span},
-    widgets::{LineGauge, Paragraph, Sparkline},
+    widgets::{LineGauge, Paragraph},
 };
 
+use super::graphs::BrailleArea;
 use crate::{
     ratatui_core::{app::App, ui::panel_block},
     sysinfo_core::model::ratio,
@@ -17,7 +18,10 @@ use crate::{
 /// Number of bytes in one Gibibyte.
 const BYTES_PER_GIB: f64 = 1024.0 * 1024.0 * 1024.0;
 
-/// Renders the Disk panel, including aggregate usage and per-mount progress bars.
+/// Minimum I/O scale floor (64 KiB/s) so idle background noise stays flat.
+const MIN_IO_SCALE: f64 = 64.0 * 1024.0;
+
+/// Renders the Disk panel, including aggregate usage, live R/W rates, I/O curve, and mount bars.
 pub fn render(app: &App, frame: &mut Frame, area: Rect) {
     let panel_color = app.theme.panel_color(Theme::PANEL_DISK);
     let block = panel_block(" 󰋊 Disk ", panel_color);
@@ -28,34 +32,36 @@ pub fn render(app: &App, frame: &mut Frame, area: Rect) {
     let [left_col, right_col] =
         Layout::horizontal([Constraint::Percentage(65), Constraint::Percentage(35)]).areas(inner);
 
-    let [summary_area, sparkline_area] =
+    let [summary_area, graph_area] =
         Layout::vertical([Constraint::Length(3), Constraint::Min(0)]).areas(left_col);
 
     render_summary(app, frame, summary_area, panel_color);
     render_mounts(app, frame, right_col);
-    render_sparkline(app, frame, sparkline_area, panel_color);
+    render_graph(app, frame, graph_area, panel_color);
 }
 
-/// Renders the aggregate disk usage percentage and total "used / total Gib" readout.
+/// Renders aggregate disk usage, live R/W throughput, and I/O peak scale badge.
 fn render_summary(app: &App, frame: &mut Frame, area: Rect, panel_color: Color) {
     let theme = &app.theme;
 
-    // Sum used and total bytes across all reported disks.
-    let total_used: u64 = app
-        .snapshot
-        .disks
-        .iter()
-        .fold(0u64, |acc, d| acc.saturating_add(d.used()));
-    let total_space: u64 = app
-        .snapshot
-        .disks
-        .iter()
-        .fold(0u64, |acc, d| acc.saturating_add(d.total));
+    // Sum used, total space, and live I/O rates across all reported disks.
+    let (total_used, total_space, read_rate, write_rate) =
+        app.snapshot
+            .disks
+            .iter()
+            .fold((0u64, 0u64, 0u64, 0u64), |(u, t, r, w), d| {
+                (
+                    u.saturating_add(d.used()),
+                    t.saturating_add(d.total),
+                    r.saturating_add(d.read_rate),
+                    w.saturating_add(d.write_rate),
+                )
+            });
 
     let percent = ratio(total_used, total_space) * 100.0;
     let usage_color = theme.level(percent);
 
-    let lines = vec![
+    let top_lines = vec![
         Line::from(Span::styled(
             format!("{:.0}%", percent),
             Style::default()
@@ -72,7 +78,39 @@ fn render_summary(app: &App, frame: &mut Frame, area: Rect, panel_color: Color) 
         )),
     ];
 
-    frame.render_widget(Paragraph::new(lines), area);
+    let [top_area, rw_area] =
+        Layout::vertical([Constraint::Length(2), Constraint::Length(1)]).areas(area);
+
+    if area.width >= 30 {
+        let [left_area, peak_area] =
+            Layout::horizontal([Constraint::Min(20), Constraint::Length(22)]).areas(top_area);
+        frame.render_widget(Paragraph::new(top_lines), left_area);
+
+        let peak_io = app
+            .history
+            .disk_io
+            .iter()
+            .copied()
+            .max()
+            .unwrap_or(0)
+            .max(read_rate.saturating_add(write_rate));
+        let badge = Paragraph::new(format!("I/O peak {} ", format_rate(peak_io)))
+            .alignment(Alignment::Right)
+            .style(Style::default().fg(panel_color));
+        frame.render_widget(badge, peak_area);
+    } else {
+        frame.render_widget(Paragraph::new(top_lines), top_area);
+    }
+
+    let rw_line = Line::from(Span::styled(
+        format!(
+            "R {}  W {}",
+            format_rate(read_rate),
+            format_rate(write_rate)
+        ),
+        Style::default().fg(panel_color),
+    ));
+    frame.render_widget(Paragraph::new(rw_line), rw_area);
 }
 
 /// Renders one horizontal LineGauge bar per mounted disk that fits in the available height.
@@ -117,15 +155,31 @@ fn bytes_to_gib(bytes: u64) -> f64 {
     bytes as f64 / BYTES_PER_GIB
 }
 
-/// Renders aggregate disk read/write activity as an auto-scaling sparkline.
-fn render_sparkline(app: &App, frame: &mut Frame, area: Rect, panel_color: Color) {
-    let data: Vec<u64> = app.history.disk_io.iter().copied().collect();
+/// Formats a bytes-per-second I/O rate into B/s, KiB/s, MiB/s, or GiB/s.
+fn format_rate(bytes_per_sec: u64) -> String {
+    const KIB: f64 = 1024.0;
+    const MIB: f64 = KIB * 1024.0;
+    const GIB: f64 = MIB * 1024.0;
 
-    let sparkline = Sparkline::default()
-        .data(&data)
-        .style(Style::default().fg(panel_color));
+    let rate = bytes_per_sec as f64;
+    if rate >= GIB {
+        format!("{:.1} GiB/s", rate / GIB)
+    } else if rate >= MIB {
+        format!("{:.1} MiB/s", rate / MIB)
+    } else if rate >= KIB {
+        format!("{:.1} KiB/s", rate / KIB)
+    } else {
+        format!("{} B/s", bytes_per_sec)
+    }
+}
 
-    frame.render_widget(sparkline, area);
+/// Renders aggregate disk read/write activity as a right-anchored Braille pulse curve.
+fn render_graph(app: &App, frame: &mut Frame, area: Rect, panel_color: Color) {
+    let data: Vec<f64> = app.history.disk_io.iter().map(|&v| v as f64).collect();
+    let y_max = data.iter().copied().fold(MIN_IO_SCALE, f64::max);
+
+    let graph = BrailleArea::new(&data, y_max, panel_color).guide(app.theme.dim);
+    frame.render_widget(graph, area);
 }
 
 #[cfg(test)]
@@ -144,14 +198,14 @@ mod tests {
         assert_eq!(bytes_to_gib(500 << 30), 500.0);
     }
 
-    /// Verifies Disk panel renders aggregate GiB usage and per-mount bars.
+    /// Verifies Disk panel renders aggregate GiB usage, R/W rates, I/O peak, and Braille curve.
     #[test]
     fn renders_disk_summary_and_mount_gauge() {
         let (tx, _rx) = mpsc::channel();
         let mut app = App::new(Theme::dark(), Arc::new(AtomicU64::new(1000)), tx);
         app.apply_snapshot(sample::snapshot());
 
-        let mut terminal = Terminal::new(TestBackend::new(60, 10)).unwrap();
+        let mut terminal = Terminal::new(TestBackend::new(72, 10)).unwrap();
         terminal
             .draw(|frame| render(&app, frame, frame.area()))
             .unwrap();
@@ -166,6 +220,10 @@ mod tests {
         assert!(text.contains("Disk"));
         assert!(text.contains("60%"));
         assert!(text.contains("300.0 / 500.0 GiB"));
+        assert!(text.contains("R 40.0 MiB/s"));
+        assert!(text.contains("W 12.0 MiB/s"));
+        assert!(text.contains("I/O peak 52.0 MiB/s"));
         assert!(text.contains("/"));
+        assert!(text.chars().any(|c| ('\u{2800}'..='\u{28FF}').contains(&c)));
     }
 }
