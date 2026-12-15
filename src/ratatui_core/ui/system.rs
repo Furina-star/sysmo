@@ -1,4 +1,8 @@
-//! Renders the System panel with OS and uptime readouts.
+//! Renders the System panel with host metadata and live uptime.
+
+use std::fs;
+use std::path::Path;
+use std::process::Command;
 
 use ratatui::{
     Frame,
@@ -13,6 +17,30 @@ use crate::{
     utils::theme::Theme,
 };
 
+/// Static host metadata collected once at startup for the System panel.
+#[derive(Debug, Clone)]
+pub struct SystemMeta {
+    pub kernel: String,
+    pub packages: String,
+    pub shell: String,
+}
+
+impl SystemMeta {
+    /// Collects kernel version, installed package count, and user shell once.
+    pub fn collect() -> Self {
+        let kernel = sysinfo::System::kernel_version()
+            .ok()
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| "—".to_owned());
+
+        Self {
+            kernel,
+            packages: detect_packages(),
+            shell: detect_shell(),
+        }
+    }
+}
+
 /// Renders the System panel inside its layout rectangle.
 pub fn render(app: &App, frame: &mut Frame, area: Rect) {
     let panel_color = app.theme.panel_color(Theme::PANEL_SYSTEM);
@@ -25,16 +53,15 @@ pub fn render(app: &App, frame: &mut Frame, area: Rect) {
         return;
     }
 
-    let os = if app.snapshot.sys.os.is_empty() {
-        "—"
-    } else {
-        app.snapshot.sys.os.as_str()
-    };
+    let os = format_os(&app.snapshot.sys.os);
     let uptime = format_uptime(app.snapshot.sys.uptime_in_secs);
 
     let lines = vec![
         info_row("OS", os, panel_color),
+        info_row("Kernel", &app.sys_meta.kernel, panel_color),
         info_row("Uptime", &uptime, panel_color),
+        info_row("Packages", &app.sys_meta.packages, panel_color),
+        info_row("Shell", &app.sys_meta.shell, panel_color),
     ];
 
     frame.render_widget(Paragraph::new(lines), inner);
@@ -53,6 +80,22 @@ fn info_row(label: &str, value: &str, label_color: Color) -> Line<'static> {
     ])
 }
 
+/// Cleans `sysinfo` OS strings like `"Linux (Arch Linux rolling)"` for display.
+fn format_os(raw: &str) -> &str {
+    if raw.is_empty() {
+        return "—";
+    }
+
+    if let Some(inner) = raw
+        .strip_prefix("Linux (")
+        .and_then(|s| s.strip_suffix(')'))
+    {
+        return inner.strip_suffix(" rolling").unwrap_or(inner);
+    }
+
+    raw
+}
+
 /// Formats raw uptime seconds into compact days, hours, and minutes.
 fn format_uptime(secs: u64) -> String {
     let days = secs / 86_400;
@@ -68,9 +111,122 @@ fn format_uptime(secs: u64) -> String {
     }
 }
 
+/// Counts installed packages via fast package-database reads before falling back to `rpm`.
+fn detect_packages() -> String {
+    if let Ok(entries) = fs::read_dir("/var/lib/pacman/local") {
+        let count = entries
+            .filter_map(Result::ok)
+            .filter(|entry| entry.file_type().is_ok_and(|ft| ft.is_dir()))
+            .count();
+        if count > 0 {
+            return format!("{count} (pacman)");
+        }
+    }
+
+    if let Ok(contents) = fs::read_to_string("/var/lib/dpkg/status") {
+        let count = count_dpkg_status(&contents);
+        if count > 0 {
+            return format!("{count} (dpkg)");
+        }
+    }
+
+    if let Ok(contents) = fs::read_to_string("/lib/apk/db/installed") {
+        let count = count_apk_installed(&contents);
+        if count > 0 {
+            return format!("{count} (apk)");
+        }
+    }
+
+    if Path::new("/var/lib/rpm").exists()
+        && let Ok(output) = Command::new("rpm").arg("-qa").output()
+        && output.status.success()
+    {
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let count = stdout.lines().filter(|l| !l.trim().is_empty()).count();
+        if count > 0 {
+            return format!("{count} (rpm)");
+        }
+    }
+
+    "—".to_owned()
+}
+
+/// Counts installed packages in `/var/lib/dpkg/status`.
+fn count_dpkg_status(contents: &str) -> usize {
+    contents
+        .lines()
+        .filter(|line| *line == "Status: install ok installed")
+        .count()
+}
+
+/// Counts installed packages in `/lib/apk/db/installed`.
+fn count_apk_installed(contents: &str) -> usize {
+    contents
+        .lines()
+        .filter(|line| line.starts_with("P:"))
+        .count()
+}
+
+/// Detects the user's `$SHELL` name and version when supported.
+fn detect_shell() -> String {
+    let Ok(raw) = std::env::var("SHELL") else {
+        return "—".to_owned();
+    };
+    let Some(name) = Path::new(&raw).file_name().and_then(|n| n.to_str()) else {
+        return "—".to_owned();
+    };
+    if name.is_empty() {
+        return "—".to_owned();
+    }
+
+    if matches!(name, "zsh" | "bash" | "fish" | "nu" | "elvish")
+        && let Ok(output) = Command::new(&raw).arg("--version").output()
+        && output.status.success()
+    {
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        if let Some(ver) = parse_shell_version(name, &stdout) {
+            return format!("{name} {ver}");
+        }
+    }
+
+    name.to_owned()
+}
+
+/// Extracts a clean version number from a shell's `--version` output.
+fn parse_shell_version(name: &str, stdout: &str) -> Option<String> {
+    let line = stdout.lines().next()?.trim();
+    if line.is_empty() {
+        return None;
+    }
+
+    match name {
+        "bash" => {
+            let after = line.split_once("version ")?.1;
+            let token = after.split_whitespace().next()?;
+            let ver = token.split('(').next()?.trim();
+            (!ver.is_empty()).then(|| ver.to_owned())
+        }
+        "fish" => {
+            let after = line.split_once("version ")?.1;
+            let token = after.split_whitespace().next()?;
+            let ver = token.trim_end_matches(|c: char| !c.is_alphanumeric());
+            (!ver.is_empty()).then(|| ver.to_owned())
+        }
+        _ => {
+            let token = line
+                .split_whitespace()
+                .find(|t| t.chars().next().is_some_and(|c| c.is_ascii_digit()))?;
+            let ver = token.trim_end_matches(|c: char| !c.is_alphanumeric());
+            (!ver.is_empty()).then(|| ver.to_owned())
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::format_uptime;
+    use super::{
+        count_apk_installed, count_dpkg_status, format_os, format_uptime, parse_shell_version,
+    };
 
     /// Verifies uptime formatting across minute, hour, and day boundaries.
     #[test]
@@ -80,5 +236,59 @@ mod tests {
         assert_eq!(format_uptime(60), "1m");
         assert_eq!(format_uptime(4_320), "1h 12m");
         assert_eq!(format_uptime(93_780), "1d 2h 3m");
+    }
+
+    /// Verifies OS string unwrapping and empty fallback.
+    #[test]
+    fn formats_os_names() {
+        assert_eq!(format_os(""), "—");
+        assert_eq!(format_os("Linux (Arch Linux rolling)"), "Arch Linux");
+        assert_eq!(format_os("NixOS 24.05"), "NixOS 24.05");
+    }
+
+    /// Verifies version extraction for supported shells and fallback cases.
+    #[test]
+    fn parses_shell_versions() {
+        assert_eq!(
+            parse_shell_version("zsh", "zsh 5.9 (x86_64-pc-linux-gnu)"),
+            Some("5.9".to_owned())
+        );
+        assert_eq!(
+            parse_shell_version("bash", "GNU bash, version 5.2.37(1)-release"),
+            Some("5.2.37".to_owned())
+        );
+        assert_eq!(
+            parse_shell_version("fish", "fish, version 4.0.2"),
+            Some("4.0.2".to_owned())
+        );
+        assert_eq!(parse_shell_version("sh", ""), None);
+        assert_eq!(parse_shell_version("nu", "nushell"), None);
+    }
+
+    /// Verifies dpkg and apk installed-package line counters.
+    #[test]
+    fn counts_dpkg_and_apk_packages() {
+        let dpkg = "\
+Package: bash
+Status: install ok installed
+
+Package: oldpkg
+Status: deinstall ok config-files
+
+Package: zsh
+Status: install ok installed
+";
+        assert_eq!(count_dpkg_status(dpkg), 2);
+
+        let apk = "\
+C:Q1abc
+P:alpine-baselayout
+V:3.6.5-r0
+
+C:Q1def
+P:busybox
+V:1.36.1-r29
+";
+        assert_eq!(count_apk_installed(apk), 2);
     }
 }

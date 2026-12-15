@@ -8,7 +8,7 @@ use std::sync::mpsc::Sender;
 use std::time::{Duration, Instant};
 
 use crate::{
-    ratatui_core::event::Command,
+    ratatui_core::{event::Command, ui::system::SystemMeta},
     sysinfo_core::{history::History, model::SystemSnapshot},
     utils::theme::Theme,
 };
@@ -87,6 +87,8 @@ pub struct App {
 
     pub snapshot: SystemSnapshot,
     pub history: History,
+    /// Static host metadata collected once at startup for the System panel.
+    pub sys_meta: SystemMeta,
     /// Process table state. `selected()` indexes into `view`.
     pub table_state: TableState,
     /// Indices into `snapshot.procs` filtered and sorted for display.
@@ -112,6 +114,7 @@ impl App {
             should_quit: false,
             snapshot: SystemSnapshot::default(),
             history: History::default(),
+            sys_meta: SystemMeta::collect(),
             table_state: TableState::default(),
             view: Vec::new(),
             selected_pid: None,
