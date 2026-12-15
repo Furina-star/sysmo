@@ -103,10 +103,11 @@ fn render_summary(
                 format!("peak {} ", format_rate(peak)),
                 Style::default().fg(panel_color),
             )),
-            Line::from(Span::styled(
-                "▲ TX / ▼ RX ",
-                Style::default().fg(app.theme.dim),
-            )),
+            Line::from(vec![
+                Span::styled("▲ TX", Style::default().fg(tx_color)),
+                Span::styled(" / ", Style::default().fg(app.theme.dim)),
+                Span::styled("▼ RX ", Style::default().fg(rx_color)),
+            ]),
         ];
         let badge = Paragraph::new(badge_lines).alignment(Alignment::Right);
         frame.render_widget(badge, peak_area);
