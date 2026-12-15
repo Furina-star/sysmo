@@ -1,3 +1,4 @@
+pub mod cpu;
 pub mod splash;
 
 use ratatui::{
@@ -54,7 +55,7 @@ pub fn render(app: &mut App, frame: &mut Frame) {
 
     // Draw empty rounded frames into every slice.
     let theme = &app.theme;
-    frame.render_widget(panel_block(" CPU ", theme), cpu_area);
+    cpu::render(app, frame, cpu_area);
     frame.render_widget(panel_block(" Memory ", theme), mem_area);
     frame.render_widget(panel_block(" Disk ", theme), disk_area);
     frame.render_widget(panel_block(" Network ", theme), net_area);
@@ -67,7 +68,7 @@ pub fn render(app: &mut App, frame: &mut Frame) {
 }
 
 /// Helper functions that builds a rounded, themed box wiith a title.
-fn panel_block<'a>(title: &'a str, theme: &Theme) -> Block<'a> {
+pub fn panel_block<'a>(title: &'a str, theme: &Theme) -> Block<'a> {
     Block::default()
         .title(title)
         .title_style(Style::default().fg(theme.accent))
