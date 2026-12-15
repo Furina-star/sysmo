@@ -1,4 +1,5 @@
 pub mod cpu;
+pub mod disk;
 pub mod memory;
 pub mod splash;
 
@@ -58,7 +59,7 @@ pub fn render(app: &mut App, frame: &mut Frame) {
     let theme = &app.theme;
     cpu::render(app, frame, cpu_area);
     memory::render(app, frame, mem_area);
-    frame.render_widget(panel_block(" Disk ", theme), disk_area);
+    disk::render(app, frame, disk_area);
     frame.render_widget(panel_block(" Network ", theme), net_area);
     frame.render_widget(panel_block(" Processes ", theme), proc_area);
     frame.render_widget(panel_block(" System ", theme), sys_area);

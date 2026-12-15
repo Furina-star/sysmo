@@ -1,0 +1,114 @@
+use ratatui::{
+    Frame,
+    layout::{Constraint, Layout, Rect},
+    style::{Modifier, Style},
+    text::{Line, Span},
+    widgets::{LineGauge, Paragraph},
+};
+
+use crate::{
+    ratatui_core::{app::App, ui::panel_block},
+    sysinfo_core::model::ratio,
+};
+
+/// Number of bytes in one Gibibyte.
+const BYTES_PER_GIB: f64 = 1024.0 * 1024.0 * 1024.0;
+
+/// Renders the Disk panel, including aggregate usage and per-mount progress bars.
+pub fn render(app: &App, frame: &mut Frame, area: Rect) {
+    let theme = &app.theme;
+    let block = panel_block(" 󰋊 Disk ", theme);
+
+    let inner = block.inner(area);
+    frame.render_widget(block, area);
+
+    let [left_col, right_col] =
+        Layout::horizontal([Constraint::Percentage(45), Constraint::Percentage(55)]).areas(inner);
+
+    let [summary_area, _sparkline_area] =
+        Layout::vertical([Constraint::Length(3), Constraint::Min(0)]).areas(left_col);
+
+    render_summary(app, frame, summary_area);
+    render_mounts(app, frame, right_col);
+}
+
+/// Renders the aggregate disk usage percentage and total "used / total Gib" readout.
+fn render_summary(app: &App, frame: &mut Frame, area: Rect) {
+    let theme = &app.theme;
+
+    // Sum used and total bytes across all reported disks.
+    let total_used: u64 = app
+        .snapshot
+        .disks
+        .iter()
+        .fold(0u64, |acc, d| acc.saturating_add(d.used()));
+    let total_space: u64 = app
+        .snapshot
+        .disks
+        .iter()
+        .fold(0u64, |acc, d| acc.saturating_add(d.total));
+
+    let percent = ratio(total_used, total_space) * 100.0;
+    let usage_color = theme.level(percent);
+
+    let lines = vec![
+        Line::from(Span::styled(
+            format!("{:.0}%", percent),
+            Style::default()
+                .fg(usage_color)
+                .add_modifier(Modifier::BOLD),
+        )),
+        Line::from(Span::styled(
+            format!(
+                "{:.1} / {:.1} GiB",
+                bytes_to_gib(total_used),
+                bytes_to_gib(total_space)
+            ),
+            Style::default().fg(theme.dim),
+        )),
+    ];
+
+    frame.render_widget(Paragraph::new(lines), area);
+}
+
+/// Renders one horizontal LineGauge bar per mounted disk that fits in the available height.
+fn render_mounts(app: &App, frame: &mut Frame, area: Rect) {
+    let disks = &app.snapshot.disks;
+    let visible = (area.height as usize).min(disks.len());
+
+    // Stop early if no disks are reported  yet or there is no vertical space.
+    if visible == 0 {
+        return;
+    }
+
+    let rows = Layout::vertical(vec![Constraint::Length(1); visible]).split(area);
+
+    for (disk, &row_area) in disks.iter().zip(rows.iter()) {
+        let used_ratio = disk.used_ratio();
+        let percent = used_ratio * 100.0;
+        let bar_color = app.theme.level(percent);
+
+        // Fall back to the device name if a disk has a no mount path.
+        let mount_name = if disk.mount.is_empty() {
+            disk.name.as_str()
+        } else {
+            disk.mount.as_str()
+        };
+        let label = format!(" {:<10} {:>3.0}% ", mount_name, percent);
+
+        let gauge = LineGauge::default()
+            .ratio(used_ratio)
+            .label(label)
+            .filled_symbol("━")
+            .unfilled_symbol("─")
+            .filled_style(Style::default().fg(bar_color))
+            .unfilled_style(Style::default().fg(app.theme.dim));
+
+        frame.render_widget(gauge, row_area);
+    }
+}
+
+/// Converts raw bytes into Gibibytes.
+fn bytes_to_gib(bytes: u64) -> f64 {
+    bytes as f64 / BYTES_PER_GIB
+}
