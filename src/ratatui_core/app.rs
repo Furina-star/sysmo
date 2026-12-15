@@ -8,7 +8,9 @@ use std::sync::mpsc::Sender;
 use std::time::{Duration, Instant};
 
 use crate::{
-    ratatui_core::event::Command, sysinfo_core::model::SystemSnapshot, utils::theme::Theme,
+    ratatui_core::event::Command,
+    sysinfo_core::{history::History, model::SystemSnapshot},
+    utils::theme::Theme,
 };
 
 /// Refresh intervals the `+` / `-` keys step through, in milliseconds.
@@ -84,7 +86,7 @@ pub struct App {
     pub should_quit: bool,
 
     pub snapshot: SystemSnapshot,
-    // pub history: History,
+    pub history: History,
     /// Process table state. `selected()` indexes into `view`.
     pub table_state: TableState,
     /// Indices into `snapshot.procs` filtered and sorted for display.
@@ -109,6 +111,7 @@ impl App {
             theme,
             should_quit: false,
             snapshot: SystemSnapshot::default(),
+            history: History::default(),
             table_state: TableState::default(),
             view: Vec::new(),
             selected_pid: None,
@@ -122,6 +125,7 @@ impl App {
     }
 
     pub fn apply_snapshot(&mut self, snapshot: SystemSnapshot) {
+        self.history.record(&snapshot);
         self.snapshot = snapshot;
     }
 
