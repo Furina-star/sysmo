@@ -167,6 +167,45 @@ impl App {
         }
     }
 
+    /// Moves the process table selection by `delta` rows, clamping to valid bounds.
+    pub fn select_move(&mut self, delta: isize) {
+        if self.view.is_empty() {
+            self.table_state.select(None);
+            self.selected_pid = None;
+            return;
+        }
+
+        let current = self.table_state.selected().unwrap_or(0) as isize;
+        let max_idx = (self.view.len() - 1) as isize;
+        let next = (current + delta).clamp(0, max_idx) as usize;
+        self.select_index(next);
+    }
+
+    /// Moves the process table selection by one page in `dir` (`-1` up, `1` down).
+    pub fn select_page(&mut self, dir: isize) {
+        self.select_move(dir * PAGE);
+    }
+
+    /// Selects the first row in the process table if non-empty.
+    pub fn select_first(&mut self) {
+        if !self.view.is_empty() {
+            self.select_index(0);
+        }
+    }
+
+    /// Selects the last row in the process table if non-empty.
+    pub fn select_last(&mut self) {
+        if !self.view.is_empty() {
+            self.select_index(self.view.len() - 1);
+        }
+    }
+
+    /// Updates table state and tracks the selected PID across refreshes.
+    fn select_index(&mut self, pos: usize) {
+        self.table_state.select(Some(pos));
+        self.selected_pid = Some(self.snapshot.procs[self.view[pos]].pid);
+    }
+
     pub fn quit(&mut self) {
         self.should_quit = true;
     }

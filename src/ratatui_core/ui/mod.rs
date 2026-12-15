@@ -11,7 +11,8 @@ pub mod temperatures;
 use ratatui::{
     Frame,
     layout::{Constraint, Layout, Rect},
-    style::{Color, Style},
+    style::{Color, Modifier, Style},
+    text::{Line, Span},
     widgets::{Block, BorderType, Borders, Padding, Paragraph},
 };
 
@@ -83,8 +84,28 @@ pub fn panel_block<'a>(title: &'a str, color: Color) -> Block<'a> {
         .padding(Padding::uniform(1))
 }
 
+/// Renders the bottom action bar using Processes accent pills.
 fn render_footer(frame: &mut Frame, area: Rect, theme: &Theme) {
-    let footer = Paragraph::new(" ↑↓ Select   Enter Inspect   F9 Kill   F10 Quit ")
-        .style(Style::default().fg(theme.dim));
+    let accent = theme.panel_color(Theme::PANEL_PROCESSES);
+    let keycap = Style::default()
+        .fg(theme.highlight_fg)
+        .bg(accent)
+        .add_modifier(Modifier::BOLD);
+
+    let items = [
+        ("↑↓", "Select"),
+        ("Enter", "Inspect"),
+        ("F9", "Kill"),
+        ("F10", "Quit"),
+    ];
+
+    let mut spans = Vec::with_capacity(items.len() * 2 + 1);
+    spans.push(Span::raw(" "));
+    for (key, label) in items {
+        spans.push(Span::styled(format!(" {key} "), keycap));
+        spans.push(Span::raw(format!(" {label}   ")));
+    }
+
+    let footer = Paragraph::new(Line::from(spans)).style(Style::default().fg(theme.dim));
     frame.render_widget(footer, area);
 }
