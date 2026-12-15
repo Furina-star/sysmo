@@ -184,15 +184,18 @@ impl Widget for MirroredBraille<'_> {
             return;
         }
 
-        let top_h = area.height / 2;
-        let bot_h = area.height - top_h;
-        let seam_y = area.y + top_h;
-
-        for col in 0..area.width {
-            buf[(area.x + col, seam_y)]
-                .set_char('┄')
-                .set_fg(self.horizon_color);
-        }
+        let (top_h, bot_y, bot_h) = if area.height >= 3 {
+            let top_h = (area.height - 1) / 2;
+            let horizon_y = area.y + top_h;
+            for col in 0..area.width {
+                buf[(area.x + col, horizon_y)]
+                    .set_char('┄')
+                    .set_fg(self.horizon_color);
+            }
+            (top_h, horizon_y + 1, area.height - 1 - top_h)
+        } else {
+            (1, area.y + 1, 1)
+        };
 
         if !self.y_max.is_finite() || self.y_max <= 0.0 {
             return;
@@ -244,7 +247,7 @@ impl Widget for MirroredBraille<'_> {
                 }
 
                 if mask != 0 {
-                    buf[(x, seam_y + r)]
+                    buf[(x, bot_y + r)]
                         .set_char(braille_char(mask))
                         .set_fg(self.lower_color);
                 }
@@ -312,10 +315,10 @@ mod tests {
         assert_eq!(buf[(9, 0)].symbol(), "⣿");
     }
 
-    /// Verifies MirroredBraille plots upper traffic upward and lower traffic downward from seam.
+    /// Verifies MirroredBraille keeps the horizon row unbroken between TX above and RX below.
     #[test]
     fn renders_mirrored_upper_and_lower_halves() {
-        let area = Rect::new(0, 0, 6, 4);
+        let area = Rect::new(0, 0, 6, 5);
         let mut buf = Buffer::empty(area);
         let tx = [10.0];
         let rx = [10.0];
@@ -330,9 +333,10 @@ mod tests {
         )
         .render(area, &mut buf);
 
-        assert_eq!(buf[(0, 2)].symbol(), "┄");
         assert_eq!(buf[(5, 1)].symbol(), "⣀");
-        assert_eq!(buf[(5, 2)].symbol(), "⠉");
+        assert_eq!(buf[(0, 2)].symbol(), "┄");
+        assert_eq!(buf[(5, 2)].symbol(), "┄");
+        assert_eq!(buf[(5, 3)].symbol(), "⠉");
     }
 
     /// Verifies ridge_gradient highlights the upper top ridge and shades lower cells darker.
