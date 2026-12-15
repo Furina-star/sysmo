@@ -151,7 +151,7 @@ impl App {
         self.view = indices;
 
         // Keep the same PID selected after re-sorting, or default to row 0.
-        if self.view.is_empty(){
+        if self.view.is_empty() {
             self.table_state.select(None);
             self.selected_pid = None;
         } else {
@@ -163,7 +163,7 @@ impl App {
             self.selected_pid = Some(procs[self.view[pos]].pid);
         }
     }
-    
+
     pub fn quit(&mut self) {
         self.should_quit = true;
     }

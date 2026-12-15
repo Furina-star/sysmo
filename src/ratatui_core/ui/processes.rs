@@ -19,8 +19,8 @@ pub fn render(app: &mut App, frame: &mut Frame, area: Rect) {
     frame.render_widget(block, area);
 
     let header = Row::new(["PID", "User", "CPU%", "MEM%", "Command"])
-        .style(Style::default().fg(theme.dim).add_modifier(Modifier::BOLD));
-
+            .style(Style::default().fg(theme.accent).add_modifier(Modifier::BOLD));
+    
     let total_mem = app.snapshot.mem.total;
     let rows: Vec<Row> = app
         .view
