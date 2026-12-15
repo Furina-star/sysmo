@@ -81,7 +81,7 @@ fn render_cores(app: &App, frame: &mut Frame, area: Rect) {
     }
 
     let rows = Layout::vertical(vec![Constraint::Length(1); visible]).split(area);
-    
+
     for (idx, (&usage, &row_area)) in cores.iter().zip(rows.iter()).enumerate() {
         let ratio = (f64::from(usage) / 100.0).clamp(0.0, 1.0);
         let bar_color = app.theme.level(f64::from(usage));

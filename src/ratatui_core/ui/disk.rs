@@ -83,7 +83,7 @@ fn render_mounts(app: &App, frame: &mut Frame, area: Rect) {
     }
 
     let rows = Layout::vertical(vec![Constraint::Length(1); visible]).split(area);
-    
+
     for (disk, &row_area) in disks.iter().zip(rows.iter()) {
         let used_ratio = disk.used_ratio();
         let percent = used_ratio * 100.0;

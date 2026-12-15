@@ -3,7 +3,7 @@ use ratatui::{
     layout::{Constraint, Layout, Rect},
     style::{Modifier, Style},
     text::{Line, Span},
-    widgets::Paragraph,
+    widgets::{Paragraph, Sparkline},
 };
 
 use crate::{
@@ -19,10 +19,11 @@ pub fn render(app: &App, frame: &mut Frame, area: Rect) {
     let inner = block.inner(area);
     frame.render_widget(block, area);
 
-    let [summary_area, _sparkline_area] =
+    let [summary_area, sparkline_area] =
         Layout::vertical([Constraint::Length(3), Constraint::Min(0)]).areas(inner);
 
     render_summary(app, frame, summary_area);
+    render_sparkline(app, frame, sparkline_area);
 }
 
 /// Renders the aggregate upload (TX) and download (RX) rates across non-loopback interfaces.
@@ -75,4 +76,21 @@ fn format_rate(bytes_per_sec: u64) -> String {
     } else {
         format!("{} B/s", bytes_per_sec)
     }
+}
+
+/// Renders aggregatre netwoork traffic as an auto-scaling sparkline.
+fn render_sparkline(app: &App, frame: &mut Frame, area: Rect) {
+    let data: Vec<u64> = app
+        .history
+        .net_rx
+        .iter()
+        .zip(app.history.net_tx.iter())
+        .map(|(&rx, &tx) | rx.saturating_add(tx))
+        .collect();
+
+    let sparkline = Sparkline::default()
+        .data(&data)
+        .style(Style::default().fg(app.theme.tx));
+
+    frame.render_widget(sparkline, area);
 }
