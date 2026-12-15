@@ -1,9 +1,9 @@
-//! Renders the Memory panel with RAM percentage, GiB readout, and a HalfBlock gradient graph.
+//! Renders the Memory panel with RAM/Swap readouts and a right-anchored 0-100% HalfBlock gradient graph.
 
 use ratatui::{
     Frame,
     buffer::Buffer,
-    layout::{Constraint, Layout, Rect},
+    layout::{Alignment, Constraint, Layout, Rect},
     style::{Color, Modifier, Style},
     text::{Line, Span},
     widgets::{Paragraph, Widget},
@@ -56,8 +56,31 @@ fn render_summary(app: &App, frame: &mut Frame, area: Rect, panel_color: Color) 
         )),
     ];
 
-    let paragraph = Paragraph::new(lines);
-    frame.render_widget(paragraph, area);
+    if mem.swap_total > 0 && area.width >= 34 {
+        let [left_area, swap_area] =
+            Layout::horizontal([Constraint::Min(18), Constraint::Length(22)]).areas(area);
+        frame.render_widget(Paragraph::new(lines), left_area);
+
+        let swap_pct = mem.swap_ratio() * 100.0;
+        let swap_lines = vec![
+            Line::from(Span::styled(
+                format!(
+                    "Swap {:.1} / {:.1} GiB ",
+                    bytes_to_gib(mem.swap_used),
+                    bytes_to_gib(mem.swap_total)
+                ),
+                Style::default().fg(theme.dim),
+            )),
+            Line::from(Span::styled(
+                format!("Swap {:.0}% ", swap_pct),
+                Style::default().fg(theme.level(swap_pct)),
+            )),
+        ];
+        let swap = Paragraph::new(swap_lines).alignment(Alignment::Right);
+        frame.render_widget(swap, swap_area);
+    } else {
+        frame.render_widget(Paragraph::new(lines), area);
+    }
 }
 
 /// Converts raw bytes into Gibibytes.
@@ -65,12 +88,9 @@ fn bytes_to_gib(bytes: u64) -> f64 {
     bytes as f64 / BYTES_PER_GIB
 }
 
-/// Renders the memory usage history as a smooth HalfBlock gradient area graph.
+/// Renders the memory usage history as a true 0–100% HalfBlock gradient area graph.
 fn render_graph(app: &App, frame: &mut Frame, area: Rect, panel_color: Color) {
     let values: Vec<f64> = app.history.mem_used.iter().copied().collect();
-
-    let peak = values.iter().copied().fold(0.0_f64, f64::max);
-    let y_max = (peak * 1.35).clamp(30.0, 100.0);
 
     let surface = match app.theme.surface {
         Color::Rgb(_, _, _) => app.theme.surface,
@@ -79,9 +99,10 @@ fn render_graph(app: &App, frame: &mut Frame, area: Rect, panel_color: Color) {
 
     let graph = AreaGraph {
         values: &values,
-        y_max,
+        y_max: 100.0,
         accent: panel_color,
         surface,
+        guide: app.theme.dim,
     };
 
     frame.render_widget(graph, area);
@@ -93,6 +114,7 @@ struct AreaGraph<'a> {
     y_max: f64,
     accent: Color,
     surface: Color,
+    guide: Color,
 }
 
 impl AreaGraph<'_> {
@@ -110,18 +132,31 @@ impl AreaGraph<'_> {
 }
 
 impl Widget for AreaGraph<'_> {
-    /// Paints one column per sample from left to right using '▀' and '▄'.
+    /// Paints one column per sample right-anchored from left to right using '▀' and '▄'.
     fn render(self, area: Rect, buf: &mut Buffer) {
-        if area.width == 0 || area.height == 0 || self.values.is_empty() {
+        if area.width == 0 || area.height == 0 {
+            return;
+        }
+
+        if area.height >= 3 {
+            let mid_y = area.y + area.height / 2;
+            for col in 0..area.width {
+                buf[(area.x + col, mid_y)].set_char('┄').set_fg(self.guide);
+            }
+        }
+
+        if self.values.is_empty() {
             return;
         }
 
         // Each terminal row holds 2 vertical sub-pixels.
         let sub_h = area.height * 2;
 
-        // Keep only the most recent samples that fit in the available width.
-        let start = self.values.len().saturating_sub(area.width as usize);
+        // Keep only the most recent samples and flush them against the right edge.
+        let visible_len = self.values.len().min(area.width as usize);
+        let start = self.values.len() - visible_len;
         let visible = &self.values[start..];
+        let col_offset = area.width.saturating_sub(visible.len() as u16);
 
         for (col, &val) in visible.iter().enumerate() {
             let norm = (val / self.y_max).clamp(0.0, 1.0);
@@ -134,7 +169,7 @@ impl Widget for AreaGraph<'_> {
 
                 let upper = self.color_at(upper_py, top_py);
                 let lower = self.color_at(lower_py, top_py);
-                let cell = &mut buf[(area.x + col as u16, area.y + row)];
+                let cell = &mut buf[(area.x + col_offset + col as u16, area.y + row)];
 
                 match (upper, lower) {
                     (Some(u), Some(l)) => {
@@ -192,5 +227,12 @@ mod tests {
         assert!(text.contains("Memory"));
         assert!(text.contains("38%"));
         assert!(text.contains("6.0 / 16.0 GiB"));
+        assert!(text.contains("Swap 1.0 / 4.0 GiB"));
+        assert!(text.contains("┄"));
+
+        let buf = terminal.backend().buffer();
+        // 1-sample fill should sit flush at the right inner edge (x = 47), not left edge (x = 2).
+        assert_eq!(buf[(2, 7)].symbol(), " ");
+        assert!(matches!(buf[(47, 7)].symbol(), "▀" | "▄"));
     }
 }
