@@ -1,6 +1,7 @@
 pub mod cpu;
 pub mod disk;
 pub mod memory;
+pub mod network;
 pub mod splash;
 
 use ratatui::{
@@ -60,7 +61,7 @@ pub fn render(app: &mut App, frame: &mut Frame) {
     cpu::render(app, frame, cpu_area);
     memory::render(app, frame, mem_area);
     disk::render(app, frame, disk_area);
-    frame.render_widget(panel_block(" Network ", theme), net_area);
+    network::render(app, frame, net_area);
     frame.render_widget(panel_block(" Processes ", theme), proc_area);
     frame.render_widget(panel_block(" System ", theme), sys_area);
     frame.render_widget(panel_block(" Temperatures ", theme), temp_area);
