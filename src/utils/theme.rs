@@ -37,7 +37,7 @@ impl Theme {
             tx: Color::LightMagenta,
             highlight_fg: Color::Black,
             highlight_bg: Color::Cyan,
-            has_custom_accent: false
+            has_custom_accent: false,
         }
     }
 
@@ -53,7 +53,7 @@ impl Theme {
             tx: Color::Magenta,
             highlight_fg: Color::White,
             highlight_bg: Color::Blue,
-            has_custom_accent: false
+            has_custom_accent: false,
         }
     }
 
@@ -69,7 +69,7 @@ impl Theme {
             tx: Color::Gray,
             highlight_fg: Color::Black,
             highlight_bg: Color::White,
-            has_custom_accent: false
+            has_custom_accent: false,
         }
     }
 

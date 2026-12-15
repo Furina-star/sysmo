@@ -45,14 +45,18 @@ fn render_summary(app: &App, frame: &mut Frame, area: Rect, panel_color: Color) 
             Span::styled("▲ ", Style::default().fg(panel_color)),
             Span::styled(
                 format_rate(tx_rate),
-                Style::default().fg(panel_color).add_modifier(Modifier::BOLD),
+                Style::default()
+                    .fg(panel_color)
+                    .add_modifier(Modifier::BOLD),
             ),
         ]),
         Line::from(vec![
             Span::styled("▼ ", Style::default().fg(panel_color)),
             Span::styled(
                 format_rate(rx_rate),
-                Style::default().fg(panel_color).add_modifier(Modifier::BOLD),
+                Style::default()
+                    .fg(panel_color)
+                    .add_modifier(Modifier::BOLD),
             ),
         ]),
     ];

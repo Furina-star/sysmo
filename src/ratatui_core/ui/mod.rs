@@ -4,6 +4,7 @@ pub mod memory;
 pub mod network;
 pub mod processes;
 pub mod splash;
+pub mod temperatures;
 
 use ratatui::{
     Frame,
@@ -66,8 +67,8 @@ pub fn render(app: &mut App, frame: &mut Frame) {
     let theme = app.theme;
     let fallback_color = theme.panel_color(theme.accent);
     frame.render_widget(panel_block(" System ", fallback_color), sys_area);
-    frame.render_widget(panel_block(" Temperatures ", fallback_color), temp_area);
-    
+    temperatures::render(app, frame, temp_area);
+
     render_footer(frame, footer_area, &theme);
 }
 
