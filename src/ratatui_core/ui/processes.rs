@@ -2,9 +2,10 @@
 
 use ratatui::{
     Frame,
-    layout::{Constraint, Rect},
-    style::{Modifier, Style},
-    widgets::{Cell, Row, Table},
+    layout::{Constraint, Layout, Rect},
+    style::{Color, Modifier, Style},
+    text::{Line, Span},
+    widgets::{Cell, Clear, Paragraph, Row, Table, Wrap},
 };
 
 use crate::{
@@ -74,4 +75,99 @@ pub fn render(app: &mut App, frame: &mut Frame, area: Rect) {
     );
 
     frame.render_stateful_widget(table, inner, &mut app.table_state);
+}
+
+/// Computes a centered rectangle clamped to fit inside `area` with a margin.
+pub(super) fn centered_rect(area: Rect, max_w: u16, max_h: u16) -> Rect {
+    let width = max_w.min(area.width.saturating_sub(4)).max(1);
+    let height = max_h.min(area.height.saturating_sub(4)).max(1);
+    Rect {
+        x: area.x + area.width.saturating_sub(width) / 2,
+        y: area.y + area.height.saturating_sub(height) / 2,
+        width,
+        height,
+    }
+}
+
+/// Renders the live process detail modal for `pid`.
+pub fn render_inspect_modal(app: &App, frame: &mut Frame, area: Rect, pid: u32) {
+    let accent = app.theme.panel_color(Theme::PANEL_PROCESSES);
+    let modal = centered_rect(area, 66, 14);
+    let block = panel_block(" 󰒓 Process Inspect ", accent);
+    let inner = block.inner(modal);
+
+    frame.render_widget(Clear, modal);
+    frame.render_widget(block, modal);
+
+    if inner.width == 0 || inner.height == 0 {
+        return;
+    }
+
+    let [body_area, hint_area] =
+        Layout::vertical([Constraint::Min(1), Constraint::Length(1)]).areas(inner);
+
+    if let Some(p) = app.process_by_pid(pid) {
+        let user = if p.user.is_empty() { "—" } else { &p.user };
+        let cmd = if p.cmd.is_empty() { &p.name } else { &p.cmd };
+        let mem_pct = ratio(p.memory_used, app.snapshot.mem.total) * 100.0;
+        let mem_str = format!("{} ({mem_pct:.1}%)", format_bytes(p.memory_used));
+
+        let lines = vec![
+            inspect_row("PID", &p.pid.to_string(), accent),
+            inspect_row("Name", &p.name, accent),
+            inspect_row("User", user, accent),
+            inspect_row("Status", &p.status, accent),
+            inspect_row("CPU", &format!("{:.1}%", p.cpu_used), accent),
+            inspect_row("Memory", &mem_str, accent),
+            inspect_row("Command", cmd, accent),
+        ];
+
+        frame.render_widget(Paragraph::new(lines).wrap(Wrap { trim: false }), body_area);
+    } else {
+        let exited = Paragraph::new(format!("Process {pid} has exited."))
+            .style(Style::default().fg(app.theme.dim));
+        frame.render_widget(exited, body_area);
+    }
+
+    let pill = Style::default()
+        .fg(app.theme.highlight_fg)
+        .bg(accent)
+        .add_modifier(Modifier::BOLD);
+    let hint = Paragraph::new(Line::from(vec![
+        Span::styled(" Esc ", pill),
+        Span::raw(" / "),
+        Span::styled(" Enter ", pill),
+        Span::raw(" Close"),
+    ]))
+    .style(Style::default().fg(app.theme.dim));
+    frame.render_widget(hint, hint_area);
+}
+
+/// Formats one aligned label-value line for the Inspect modal.
+fn inspect_row(label: &str, value: &str, accent: Color) -> Line<'static> {
+    Line::from(vec![
+        Span::styled(
+            format!("{label:<10}"),
+            Style::default().fg(accent).add_modifier(Modifier::BOLD),
+        ),
+        Span::raw(value.to_owned()),
+    ])
+}
+
+/// Formats byte counts into compact binary units.
+fn format_bytes(bytes: u64) -> String {
+    const KIB: f64 = 1024.0;
+    const MIB: f64 = KIB * 1024.0;
+    const GIB: f64 = MIB * 1024.0;
+
+    let b = bytes as f64;
+    if b >= GIB {
+        format!("{:.1} GiB", b / GIB)
+    } else if b >= MIB {
+        format!("{:.1} MiB", b / MIB)
+    } else if b >= KIB {
+        format!("{:.1} KiB", b / KIB)
+    } else {
+        format!("{bytes} B")
+    }
 }

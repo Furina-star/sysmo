@@ -16,7 +16,7 @@ use ratatui::{
     widgets::{Block, BorderType, Borders, Padding, Paragraph},
 };
 
-use crate::ratatui_core::app::App;
+use crate::ratatui_core::app::{App, Mode};
 use crate::utils::theme::Theme;
 
 /// Smallest terminal we lay out for.
@@ -71,6 +71,10 @@ pub fn render(app: &mut App, frame: &mut Frame) {
     temperatures::render(app, frame, temp_area);
 
     render_footer(frame, footer_area, &app.theme);
+
+    if let Mode::Inspect { pid } = app.mode {
+        processes::render_inspect_modal(app, frame, area, pid);
+    }
 }
 
 /// Helper functions that builds a rounded, themed box wiith a title.

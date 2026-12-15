@@ -9,7 +9,10 @@ use std::time::{Duration, Instant};
 
 use crate::{
     ratatui_core::{event::Command, ui::system::SystemMeta},
-    sysinfo_core::{history::History, model::SystemSnapshot},
+    sysinfo_core::{
+        history::History,
+        model::{ProcessInfo, SystemSnapshot},
+    },
     utils::theme::Theme,
 };
 
@@ -62,6 +65,10 @@ pub enum Mode {
     Normal,
     /// Typing into the process filter.
     Search,
+    /// Inspecting details for a selected process.
+    Inspect {
+        pid: u32,
+    },
     ConfirmKill {
         pid: u32,
         name: String,
@@ -204,6 +211,30 @@ impl App {
     fn select_index(&mut self, pos: usize) {
         self.table_state.select(Some(pos));
         self.selected_pid = Some(self.snapshot.procs[self.view[pos]].pid);
+    }
+
+    /// Returns the currently highlighted process in the table, if any.
+    pub fn selected_process(&self) -> Option<&ProcessInfo> {
+        let pos = self.table_state.selected()?;
+        let idx = *self.view.get(pos)?;
+        self.snapshot.procs.get(idx)
+    }
+
+    /// Opens the detail inspect modal for the selected process.
+    pub fn open_inspect(&mut self) {
+        if let Some(p) = self.selected_process() {
+            self.mode = Mode::Inspect { pid: p.pid };
+        }
+    }
+
+    /// Looks up a live process by PID in the current snapshot.
+    pub fn process_by_pid(&self, pid: u32) -> Option<&ProcessInfo> {
+        self.snapshot.procs.iter().find(|p| p.pid == pid)
+    }
+
+    /// Returns the application from any modal back to normal view.
+    pub fn close_modal(&mut self) {
+        self.mode = Mode::Normal;
     }
 
     pub fn quit(&mut self) {
