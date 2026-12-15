@@ -8,7 +8,7 @@ pub mod splash;
 use ratatui::{
     Frame,
     layout::{Constraint, Layout, Rect},
-    style::Style,
+    style::{Color, Style},
     widgets::{Block, BorderType, Borders, Padding, Paragraph},
 };
 
@@ -63,22 +63,22 @@ pub fn render(app: &mut App, frame: &mut Frame) {
     disk::render(app, frame, disk_area);
     network::render(app, frame, net_area);
     processes::render(app, frame, proc_area);
-    let theme = &app.theme;
-    frame.render_widget(panel_block(" System ", theme), sys_area);
-    frame.render_widget(panel_block(" Temperatures ", theme), temp_area);
-
-    // Draw the 1-line placeholder footer.
-    render_footer(frame, footer_area, theme);
+    let theme = app.theme;
+    let fallback_color = theme.panel_color(theme.accent);
+    frame.render_widget(panel_block(" System ", fallback_color), sys_area);
+    frame.render_widget(panel_block(" Temperatures ", fallback_color), temp_area);
+    
+    render_footer(frame, footer_area, &theme);
 }
 
 /// Helper functions that builds a rounded, themed box wiith a title.
-pub fn panel_block<'a>(title: &'a str, theme: &Theme) -> Block<'a> {
+pub fn panel_block<'a>(title: &'a str, color: Color) -> Block<'a> {
     Block::default()
         .title(title)
-        .title_style(Style::default().fg(theme.accent))
+        .title_style(Style::default().fg(color))
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
-        .border_style(Style::default().fg(theme.dim))
+        .border_style(Style::default().fg(color))
         .padding(Padding::uniform(1))
 }
 

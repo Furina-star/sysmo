@@ -1,3 +1,5 @@
+//! Renders the sortable, selectable Processes table panel.
+
 use ratatui::{
     Frame,
     layout::{Constraint, Rect},
@@ -8,21 +10,20 @@ use ratatui::{
 use crate::{
     ratatui_core::{app::App, ui::panel_block},
     sysinfo_core::model::ratio,
+    utils::theme::Theme,
 };
 
 /// Renders the Processes panel as a stateful table with a highlighted active row.
 pub fn render(app: &mut App, frame: &mut Frame, area: Rect) {
     let theme = app.theme;
-    let block = panel_block(" 󰒓 Processes ", &theme);
+    let panel_color = theme.panel_color(Theme::PANEL_PROCESSES);
+    let block = panel_block(" 󰒓 Processes ", panel_color);
 
     let inner = block.inner(area);
     frame.render_widget(block, area);
 
-    let header = Row::new(["PID", "User", "CPU%", "MEM%", "Command"]).style(
-        Style::default()
-            .fg(theme.accent)
-            .add_modifier(Modifier::BOLD),
-    );
+    let header = Row::new(["PID", "User", "CPU%", "MEM%", "Command"])
+        .style(Style::default().fg(panel_color).add_modifier(Modifier::BOLD));
 
     let total_mem = app.snapshot.mem.total;
     let rows: Vec<Row> = app
@@ -56,10 +57,16 @@ pub fn render(app: &mut App, frame: &mut Frame, area: Rect) {
         Constraint::Min(10),
     ];
 
+    let highlight_bg = if theme.has_custom_accent {
+        theme.highlight_bg
+    } else {
+        panel_color
+    };
+
     let table = Table::new(rows, widths).header(header).row_highlight_style(
         Style::default()
             .fg(theme.highlight_fg)
-            .bg(theme.highlight_bg)
+            .bg(highlight_bg)
             .add_modifier(Modifier::BOLD),
     );
 

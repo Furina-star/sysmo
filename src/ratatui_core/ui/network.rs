@@ -1,7 +1,9 @@
+//! Renders the Network panel with live upload/download rates and aggregate traffic sparkline.
+
 use ratatui::{
     Frame,
     layout::{Constraint, Layout, Rect},
-    style::{Modifier, Style},
+    style::{Color, Modifier, Style},
     text::{Line, Span},
     widgets::{Paragraph, Sparkline},
 };
@@ -9,12 +11,13 @@ use ratatui::{
 use crate::{
     ratatui_core::{app::App, ui::panel_block},
     sysinfo_core::model::is_loopback,
+    utils::theme::Theme,
 };
 
 /// Renders the Network panel, including live upload/download rates and history graph.
 pub fn render(app: &App, frame: &mut Frame, area: Rect) {
-    let theme = &app.theme;
-    let block = panel_block(" 󰛳 Network ", theme);
+    let panel_color = app.theme.panel_color(Theme::PANEL_NETWORK);
+    let block = panel_block(" 󰛳 Network ", panel_color);
 
     let inner = block.inner(area);
     frame.render_widget(block, area);
@@ -22,15 +25,12 @@ pub fn render(app: &App, frame: &mut Frame, area: Rect) {
     let [summary_area, sparkline_area] =
         Layout::vertical([Constraint::Length(3), Constraint::Min(0)]).areas(inner);
 
-    render_summary(app, frame, summary_area);
-    render_sparkline(app, frame, sparkline_area);
+    render_summary(app, frame, summary_area, panel_color);
+    render_sparkline(app, frame, sparkline_area, panel_color);
 }
 
 /// Renders the aggregate upload (TX) and download (RX) rates across non-loopback interfaces.
-fn render_summary(app: &App, frame: &mut Frame, area: Rect) {
-    let theme = &app.theme;
-
-    // Sum download (rx) and upload (tx) bytes/s, skipping local loopback interfaces.
+fn render_summary(app: &App, frame: &mut Frame, area: Rect, panel_color: Color) {
     let (rx_rate, tx_rate) = app
         .snapshot
         .nets
@@ -42,17 +42,17 @@ fn render_summary(app: &App, frame: &mut Frame, area: Rect) {
 
     let lines = vec![
         Line::from(vec![
-            Span::styled("▲ ", Style::default().fg(theme.tx)),
+            Span::styled("▲ ", Style::default().fg(panel_color)),
             Span::styled(
                 format_rate(tx_rate),
-                Style::default().fg(theme.tx).add_modifier(Modifier::BOLD),
+                Style::default().fg(panel_color).add_modifier(Modifier::BOLD),
             ),
         ]),
         Line::from(vec![
-            Span::styled("▼ ", Style::default().fg(theme.rx)),
+            Span::styled("▼ ", Style::default().fg(panel_color)),
             Span::styled(
                 format_rate(rx_rate),
-                Style::default().fg(theme.rx).add_modifier(Modifier::BOLD),
+                Style::default().fg(panel_color).add_modifier(Modifier::BOLD),
             ),
         ]),
     ];
@@ -79,7 +79,7 @@ fn format_rate(bytes_per_sec: u64) -> String {
 }
 
 /// Renders aggregatre netwoork traffic as an auto-scaling sparkline.
-fn render_sparkline(app: &App, frame: &mut Frame, area: Rect) {
+fn render_sparkline(app: &App, frame: &mut Frame, area: Rect, panel_color: Color) {
     let data: Vec<u64> = app
         .history
         .net_rx
@@ -90,7 +90,7 @@ fn render_sparkline(app: &App, frame: &mut Frame, area: Rect) {
 
     let sparkline = Sparkline::default()
         .data(&data)
-        .style(Style::default().fg(app.theme.tx));
+        .style(Style::default().fg(panel_color));
 
     frame.render_widget(sparkline, area);
 }

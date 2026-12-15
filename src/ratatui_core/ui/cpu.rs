@@ -1,7 +1,10 @@
+//! Renders the CPU panel with total usage, load averages, sparkline history, and per-core gauges.
+
+use crate::utils::theme::Theme;
 use ratatui::{
     Frame,
     layout::{Constraint, Layout, Rect},
-    style::{Modifier, Style},
+    style::{Color, Modifier, Style},
     text::{Line, Span},
     widgets::{LineGauge, Paragraph, Sparkline},
 };
@@ -10,8 +13,8 @@ use crate::ratatui_core::{app::App, ui::panel_block};
 
 /// Renders the CPU panel, including total usage and system load averages.
 pub fn render(app: &App, frame: &mut Frame, area: Rect) {
-    let theme = &app.theme;
-    let block = panel_block("  CPU ", theme);
+    let panel_color = app.theme.panel_color(Theme::PANEL_CPU);
+    let block = panel_block("  CPU ", panel_color);
 
     let inner = block.inner(area);
     frame.render_widget(block, area);
@@ -22,13 +25,13 @@ pub fn render(app: &App, frame: &mut Frame, area: Rect) {
     let [summary_area, sparkline_area] =
         Layout::vertical([Constraint::Length(3), Constraint::Min(0)]).areas(left_col);
 
-    render_summary(app, frame, summary_area);
-    render_sparkline(app, frame, sparkline_area);
+    render_summary(app, frame, summary_area, panel_color);
+    render_sparkline(app, frame, sparkline_area, panel_color);
     render_cores(app, frame, right_col);
 }
 
 /// Renders the bold total CPU percentage and the 1m / 5m / 15m load averages.
-fn render_summary(app: &App, frame: &mut Frame, area: Rect) {
+fn render_summary(app: &App, frame: &mut Frame, area: Rect, panel_color: Color) {
     let theme = &app.theme;
     let total = app.snapshot.cpu_usage_total;
     let [load1, load5, load15] = app.snapshot.sys.load;
@@ -45,7 +48,7 @@ fn render_summary(app: &App, frame: &mut Frame, area: Rect) {
         )),
         Line::from(Span::styled(
             format!(" ◆ {:.2} {:.2} {:.2}", load1, load5, load15),
-            Style::default().fg(theme.accent),
+            Style::default().fg(panel_color),
         )),
     ];
 
@@ -54,7 +57,7 @@ fn render_summary(app: &App, frame: &mut Frame, area: Rect) {
 }
 
 /// Renders the CPU usage history as a vertical bar sparkline.
-fn render_sparkline(app: &App, frame: &mut Frame, area: Rect) {
+fn render_sparkline(app: &App, frame: &mut Frame, area: Rect, panel_color: Color) {
     let data: Vec<u64> = app
         .history
         .cpu_total
@@ -65,7 +68,7 @@ fn render_sparkline(app: &App, frame: &mut Frame, area: Rect) {
     let sparkline = Sparkline::default()
         .data(&data)
         .max(100)
-        .style(Style::default().fg(app.theme.accent));
+        .style(Style::default().fg(panel_color));
 
     frame.render_widget(sparkline, area);
 }

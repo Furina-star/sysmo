@@ -1,3 +1,5 @@
+//! Renders the Memory panel with RAM percentage, GiB readout, and a HalfBlock gradient graph.
+
 use ratatui::{
     Frame,
     buffer::Buffer,
@@ -17,8 +19,8 @@ const BYTES_PER_GIB: f64 = 1024.0 * 1024.0 * 1024.0;
 
 /// Render the Memory panel, including usage percentage and used/total GiB.
 pub fn render(app: &App, frame: &mut Frame, area: Rect) {
-    let theme = &app.theme;
-    let block = panel_block("  Memory ", theme);
+    let panel_color = app.theme.panel_color(Theme::PANEL_MEMORY);
+    let block = panel_block("  Memory ", panel_color);
 
     let inner = block.inner(area);
     frame.render_widget(block, area);
@@ -26,12 +28,12 @@ pub fn render(app: &App, frame: &mut Frame, area: Rect) {
     let [summary_area, graph_area] =
         Layout::vertical([Constraint::Length(3), Constraint::Min(0)]).areas(inner);
 
-    render_summary(app, frame, summary_area);
-    render_graph(app, frame, graph_area);
+    render_summary(app, frame, summary_area, panel_color);
+    render_graph(app, frame, graph_area, panel_color);
 }
 
 /// Renders the bold memory percentage and the "used / total GiB" readout.
-fn render_summary(app: &App, frame: &mut Frame, area: Rect) {
+fn render_summary(app: &App, frame: &mut Frame, area: Rect, panel_color: Color) {
     let theme = &app.theme;
     let mem = &app.snapshot.mem;
 
@@ -50,7 +52,7 @@ fn render_summary(app: &App, frame: &mut Frame, area: Rect) {
         )),
         Line::from(Span::styled(
             format!("{:.1} / {:.1} GiB", used_gib, total_gib),
-            Style::default().fg(theme.accent),
+            Style::default().fg(panel_color),
         )),
     ];
 
@@ -64,16 +66,12 @@ fn bytes_to_gib(bytes: u64) -> f64 {
 }
 
 /// Renders the memory usage history as a smooth HalfBlock gradient area graph.
-fn render_graph(app: &App, frame: &mut Frame, area: Rect) {
+fn render_graph(app: &App, frame: &mut Frame, area: Rect, panel_color: Color) {
     let values: Vec<f64> = app.history.mem_used.iter().copied().collect();
 
     let peak = values.iter().copied().fold(0.0_f64, f64::max);
     let y_max = (peak * 1.35).clamp(30.0, 100.0);
 
-    let accent = match app.theme.accent {
-        Color::Rgb(_, _, _) => app.theme.accent,
-        _ => Color::Rgb(180, 130, 255),
-    };
     let surface = match app.theme.surface {
         Color::Rgb(_, _, _) => app.theme.surface,
         _ => Color::Rgb(24, 18, 38),
@@ -82,7 +80,7 @@ fn render_graph(app: &App, frame: &mut Frame, area: Rect) {
     let graph = AreaGraph {
         values: &values,
         y_max,
-        accent,
+        accent: panel_color,
         surface,
     };
 

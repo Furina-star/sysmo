@@ -1,7 +1,9 @@
+//! Renders the Disk panel with aggregate space usage, per-mount gauges, and I/O sparkline.
+
 use ratatui::{
     Frame,
     layout::{Constraint, Layout, Rect},
-    style::{Modifier, Style},
+    style::{Color, Modifier, Style},
     text::{Line, Span},
     widgets::{LineGauge, Paragraph, Sparkline},
 };
@@ -9,6 +11,7 @@ use ratatui::{
 use crate::{
     ratatui_core::{app::App, ui::panel_block},
     sysinfo_core::model::ratio,
+    utils::theme::Theme,
 };
 
 /// Number of bytes in one Gibibyte.
@@ -16,8 +19,8 @@ const BYTES_PER_GIB: f64 = 1024.0 * 1024.0 * 1024.0;
 
 /// Renders the Disk panel, including aggregate usage and per-mount progress bars.
 pub fn render(app: &App, frame: &mut Frame, area: Rect) {
-    let theme = &app.theme;
-    let block = panel_block(" 󰋊 Disk ", theme);
+    let panel_color = app.theme.panel_color(Theme::PANEL_DISK);
+    let block = panel_block(" 󰋊 Disk ", panel_color);
 
     let inner = block.inner(area);
     frame.render_widget(block, area);
@@ -28,13 +31,13 @@ pub fn render(app: &App, frame: &mut Frame, area: Rect) {
     let [summary_area, sparkline_area] =
         Layout::vertical([Constraint::Length(3), Constraint::Min(0)]).areas(left_col);
 
-    render_summary(app, frame, summary_area);
+    render_summary(app, frame, summary_area, panel_color);
     render_mounts(app, frame, right_col);
-    render_sparkline(app, frame, sparkline_area);
+    render_sparkline(app, frame, sparkline_area, panel_color);
 }
 
 /// Renders the aggregate disk usage percentage and total "used / total Gib" readout.
-fn render_summary(app: &App, frame: &mut Frame, area: Rect) {
+fn render_summary(app: &App, frame: &mut Frame, area: Rect, panel_color: Color) {
     let theme = &app.theme;
 
     // Sum used and total bytes across all reported disks.
@@ -65,7 +68,7 @@ fn render_summary(app: &App, frame: &mut Frame, area: Rect) {
                 bytes_to_gib(total_used),
                 bytes_to_gib(total_space)
             ),
-            Style::default().fg(theme.accent),
+            Style::default().fg(panel_color),
         )),
     ];
 
@@ -115,12 +118,12 @@ fn bytes_to_gib(bytes: u64) -> f64 {
 }
 
 /// Renders aggregate disk read/write activity as an auto-scaling sparkline.
-fn render_sparkline(app: &App, frame: &mut Frame, area: Rect) {
+fn render_sparkline(app: &App, frame: &mut Frame, area: Rect, panel_color: Color) {
     let data: Vec<u64> = app.history.disk_io.iter().copied().collect();
 
     let sparkline = Sparkline::default()
         .data(&data)
-        .style(Style::default().fg(app.theme.good));
+        .style(Style::default().fg(panel_color));
 
     frame.render_widget(sparkline, area);
 }
