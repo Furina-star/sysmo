@@ -1,15 +1,18 @@
-//! Renders the CPU panel with total usage, load averages, sparkline history, and per-core gauges.
+//! Renders the CPU panel with total usage, load averages, Braille history curve, and per-core gauges.
 
-use crate::utils::theme::Theme;
 use ratatui::{
     Frame,
-    layout::{Constraint, Layout, Rect},
+    layout::{Alignment, Constraint, Layout, Rect},
     style::{Color, Modifier, Style},
     text::{Line, Span},
-    widgets::{LineGauge, Paragraph, Sparkline},
+    widgets::{LineGauge, Paragraph},
 };
 
-use crate::ratatui_core::{app::App, ui::panel_block};
+use super::graphs::BrailleArea;
+use crate::{
+    ratatui_core::{app::App, ui::panel_block},
+    utils::theme::Theme,
+};
 
 /// Renders the CPU panel, including total usage and system load averages.
 pub fn render(app: &App, frame: &mut Frame, area: Rect) {
@@ -22,15 +25,15 @@ pub fn render(app: &App, frame: &mut Frame, area: Rect) {
     let [left_col, right_col] =
         Layout::horizontal([Constraint::Percentage(65), Constraint::Percentage(35)]).areas(inner);
 
-    let [summary_area, sparkline_area] =
+    let [summary_area, graph_area] =
         Layout::vertical([Constraint::Length(3), Constraint::Min(0)]).areas(left_col);
 
     render_summary(app, frame, summary_area, panel_color);
-    render_sparkline(app, frame, sparkline_area, panel_color);
+    render_graph(app, frame, graph_area, panel_color);
     render_cores(app, frame, right_col);
 }
 
-/// Renders the bold total CPU percentage and the 1m / 5m / 15m load averages.
+/// Renders the bold total CPU percentage, load averages, and recent peak badge.
 fn render_summary(app: &App, frame: &mut Frame, area: Rect, panel_color: Color) {
     let theme = &app.theme;
     let total = app.snapshot.cpu_usage_total;
@@ -52,25 +55,31 @@ fn render_summary(app: &App, frame: &mut Frame, area: Rect, panel_color: Color) 
         )),
     ];
 
-    let paragraph = Paragraph::new(lines);
-    frame.render_widget(paragraph, area);
+    if area.width >= 28 {
+        let [left_area, peak_area] =
+            Layout::horizontal([Constraint::Min(18), Constraint::Length(10)]).areas(area);
+        frame.render_widget(Paragraph::new(lines), left_area);
+
+        let peak = app
+            .history
+            .cpu_total
+            .iter()
+            .copied()
+            .fold(f64::from(total), f64::max);
+        let badge = Paragraph::new(format!("peak {:.0}% ", peak))
+            .alignment(Alignment::Right)
+            .style(Style::default().fg(theme.dim));
+        frame.render_widget(badge, peak_area);
+    } else {
+        frame.render_widget(Paragraph::new(lines), area);
+    }
 }
 
-/// Renders the CPU usage history as a vertical bar sparkline.
-fn render_sparkline(app: &App, frame: &mut Frame, area: Rect, panel_color: Color) {
-    let data: Vec<u64> = app
-        .history
-        .cpu_total
-        .iter()
-        .map(|v| v.round() as u64)
-        .collect();
-
-    let sparkline = Sparkline::default()
-        .data(&data)
-        .max(100)
-        .style(Style::default().fg(panel_color));
-
-    frame.render_widget(sparkline, area);
+/// Renders the CPU usage history as a right-anchored 0–100% Braille curve.
+fn render_graph(app: &App, frame: &mut Frame, area: Rect, panel_color: Color) {
+    let data: Vec<f64> = app.history.cpu_total.iter().copied().collect();
+    let graph = BrailleArea::new(&data, 100.0, panel_color).guide(app.theme.dim);
+    frame.render_widget(graph, area);
 }
 
 /// Renders one horizontal LineGauge bar per CPU core that fits in the available height.
@@ -137,8 +146,10 @@ mod tests {
         let text = buffer_text(&terminal);
         assert!(text.contains("CPU"));
         assert!(text.contains("9%"));
+        assert!(text.contains("peak 9%"));
         assert!(text.contains("0.30 0.20 0.10"));
         assert!(text.contains("CPU0"));
+        assert!(text.chars().any(|c| ('\u{2800}'..='\u{28FF}').contains(&c)));
     }
 
     /// Verifies CPU panel handles an empty snapshot and tiny rectangle without panicking.
