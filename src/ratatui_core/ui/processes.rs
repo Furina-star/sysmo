@@ -18,9 +18,12 @@ pub fn render(app: &mut App, frame: &mut Frame, area: Rect) {
     let inner = block.inner(area);
     frame.render_widget(block, area);
 
-    let header = Row::new(["PID", "User", "CPU%", "MEM%", "Command"])
-            .style(Style::default().fg(theme.accent).add_modifier(Modifier::BOLD));
-    
+    let header = Row::new(["PID", "User", "CPU%", "MEM%", "Command"]).style(
+        Style::default()
+            .fg(theme.accent)
+            .add_modifier(Modifier::BOLD),
+    );
+
     let total_mem = app.snapshot.mem.total;
     let rows: Vec<Row> = app
         .view
@@ -53,14 +56,12 @@ pub fn render(app: &mut App, frame: &mut Frame, area: Rect) {
         Constraint::Min(10),
     ];
 
-    let table = Table::new(rows, widths)
-        .header(header)
-        .row_highlight_style(
-            Style::default()
-                .fg(theme.highlight_fg)
-                .bg(theme.highlight_bg)
-                .add_modifier(Modifier::BOLD),
-        );
+    let table = Table::new(rows, widths).header(header).row_highlight_style(
+        Style::default()
+            .fg(theme.highlight_fg)
+            .bg(theme.highlight_bg)
+            .add_modifier(Modifier::BOLD),
+    );
 
     frame.render_stateful_widget(table, inner, &mut app.table_state);
 }

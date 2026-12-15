@@ -45,7 +45,7 @@ fn render_summary(app: &App, frame: &mut Frame, area: Rect) {
         )),
         Line::from(Span::styled(
             format!(" ◆ {:.2} {:.2} {:.2}", load1, load5, load15),
-            Style::default().fg(theme.dim),
+            Style::default().fg(theme.accent),
         )),
     ];
 

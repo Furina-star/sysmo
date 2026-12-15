@@ -50,7 +50,7 @@ fn render_summary(app: &App, frame: &mut Frame, area: Rect) {
         )),
         Line::from(Span::styled(
             format!("{:.1} / {:.1} GiB", used_gib, total_gib),
-            Style::default().fg(theme.dim),
+            Style::default().fg(theme.accent),
         )),
     ];
 

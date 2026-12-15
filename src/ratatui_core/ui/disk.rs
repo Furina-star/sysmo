@@ -65,7 +65,7 @@ fn render_summary(app: &App, frame: &mut Frame, area: Rect) {
                 bytes_to_gib(total_used),
                 bytes_to_gib(total_space)
             ),
-            Style::default().fg(theme.dim),
+            Style::default().fg(theme.accent),
         )),
     ];
 
