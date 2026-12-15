@@ -85,7 +85,7 @@ fn render_sparkline(app: &App, frame: &mut Frame, area: Rect) {
         .net_rx
         .iter()
         .zip(app.history.net_tx.iter())
-        .map(|(&rx, &tx) | rx.saturating_add(tx))
+        .map(|(&rx, &tx)| rx.saturating_add(tx))
         .collect();
 
     let sparkline = Sparkline::default()
