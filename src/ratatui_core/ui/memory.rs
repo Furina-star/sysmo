@@ -1,14 +1,14 @@
-//! Renders the Memory panel with RAM/Swap readouts and a right-anchored 0-100% HalfBlock gradient graph.
+//! Renders the Memory panel with RAM/Swap readouts and a ridge-highlighted Braille graph.
 
 use ratatui::{
     Frame,
-    buffer::Buffer,
     layout::{Alignment, Constraint, Layout, Rect},
     style::{Color, Modifier, Style},
     text::{Line, Span},
-    widgets::{Paragraph, Widget},
+    widgets::Paragraph,
 };
 
+use super::graphs::BrailleArea;
 use crate::{
     ratatui_core::{app::App, ui::panel_block},
     utils::theme::Theme,
@@ -63,17 +63,27 @@ fn render_summary(app: &App, frame: &mut Frame, area: Rect, panel_color: Color) 
 
         let swap_pct = mem.swap_ratio() * 100.0;
         let swap_lines = vec![
+            Line::from(vec![
+                Span::styled(
+                    "Swap ",
+                    Style::default()
+                        .fg(panel_color)
+                        .add_modifier(Modifier::BOLD),
+                ),
+                Span::styled(
+                    format!("{:.0}% ", swap_pct),
+                    Style::default()
+                        .fg(theme.level(swap_pct))
+                        .add_modifier(Modifier::BOLD),
+                ),
+            ]),
             Line::from(Span::styled(
                 format!(
-                    "Swap {:.1} / {:.1} GiB ",
+                    "{:.1} / {:.1} GiB ",
                     bytes_to_gib(mem.swap_used),
                     bytes_to_gib(mem.swap_total)
                 ),
-                Style::default().fg(theme.dim),
-            )),
-            Line::from(Span::styled(
-                format!("Swap {:.0}% ", swap_pct),
-                Style::default().fg(theme.level(swap_pct)),
+                Style::default().fg(panel_color),
             )),
         ];
         let swap = Paragraph::new(swap_lines).alignment(Alignment::Right);
@@ -88,7 +98,7 @@ fn bytes_to_gib(bytes: u64) -> f64 {
     bytes as f64 / BYTES_PER_GIB
 }
 
-/// Renders the memory usage history as a true 0–100% HalfBlock gradient area graph.
+/// Renders the memory usage history as a true 0–100% ridge-highlighted Braille graph.
 fn render_graph(app: &App, frame: &mut Frame, area: Rect, panel_color: Color) {
     let values: Vec<f64> = app.history.mem_used.iter().copied().collect();
 
@@ -97,95 +107,11 @@ fn render_graph(app: &App, frame: &mut Frame, area: Rect, panel_color: Color) {
         _ => Color::Rgb(24, 18, 38),
     };
 
-    let graph = AreaGraph {
-        values: &values,
-        y_max: 100.0,
-        accent: panel_color,
-        surface,
-        guide: app.theme.dim,
-    };
+    let graph = BrailleArea::new(&values, 100.0, panel_color)
+        .guide(app.theme.dim)
+        .ridge_gradient(surface);
 
     frame.render_widget(graph, area);
-}
-
-/// Custom HalfBlock area graph widget with a bright top ridge and vertical RGB gradient fill.
-struct AreaGraph<'a> {
-    values: &'a [f64],
-    y_max: f64,
-    accent: Color,
-    surface: Color,
-    guide: Color,
-}
-
-impl AreaGraph<'_> {
-    /// Returns the color for a sub-pixel height `py` relative to the column's peak `top_py`.
-    fn color_at(&self, py: u16, top_py: u16) -> Option<Color> {
-        if py > top_py {
-            None
-        } else if py == top_py {
-            Some(self.accent)
-        } else {
-            let ratio = py as f32 / top_py.max(1) as f32;
-            Some(Theme::blend(self.surface, self.accent, 0.15 + 0.45 * ratio))
-        }
-    }
-}
-
-impl Widget for AreaGraph<'_> {
-    /// Paints one column per sample right-anchored from left to right using '▀' and '▄'.
-    fn render(self, area: Rect, buf: &mut Buffer) {
-        if area.width == 0 || area.height == 0 {
-            return;
-        }
-
-        if area.height >= 3 {
-            let mid_y = area.y + area.height / 2;
-            for col in 0..area.width {
-                buf[(area.x + col, mid_y)].set_char('┄').set_fg(self.guide);
-            }
-        }
-
-        if self.values.is_empty() {
-            return;
-        }
-
-        // Each terminal row holds 2 vertical sub-pixels.
-        let sub_h = area.height * 2;
-
-        // Keep only the most recent samples and flush them against the right edge.
-        let visible_len = self.values.len().min(area.width as usize);
-        let start = self.values.len() - visible_len;
-        let visible = &self.values[start..];
-        let col_offset = area.width.saturating_sub(visible.len() as u16);
-
-        for (col, &val) in visible.iter().enumerate() {
-            let norm = (val / self.y_max).clamp(0.0, 1.0);
-            let top_py = (norm * f64::from(sub_h - 1)).round() as u16;
-
-            for row in 0..area.height {
-                // Convert top-down screen row into bottom-up sub-pixel coordinates.
-                let lower_py = (area.height - 1 - row) * 2;
-                let upper_py = lower_py + 1;
-
-                let upper = self.color_at(upper_py, top_py);
-                let lower = self.color_at(lower_py, top_py);
-                let cell = &mut buf[(area.x + col_offset + col as u16, area.y + row)];
-
-                match (upper, lower) {
-                    (Some(u), Some(l)) => {
-                        cell.set_char('▀').set_fg(u).set_bg(l);
-                    }
-                    (Some(u), None) => {
-                        cell.set_char('▀').set_fg(u);
-                    }
-                    (None, Some(l)) => {
-                        cell.set_char('▄').set_fg(l);
-                    }
-                    (None, None) => {}
-                }
-            }
-        }
-    }
 }
 
 #[cfg(test)]
@@ -227,12 +153,14 @@ mod tests {
         assert!(text.contains("Memory"));
         assert!(text.contains("38%"));
         assert!(text.contains("6.0 / 16.0 GiB"));
-        assert!(text.contains("Swap 1.0 / 4.0 GiB"));
+        assert!(text.contains("Swap 25%"));
+        assert!(text.contains("1.0 / 4.0 GiB"));
         assert!(text.contains("┄"));
 
         let buf = terminal.backend().buffer();
         // 1-sample fill should sit flush at the right inner edge (x = 47), not left edge (x = 2).
         assert_eq!(buf[(2, 7)].symbol(), " ");
-        assert!(matches!(buf[(47, 7)].symbol(), "▀" | "▄"));
+        let ch = buf[(47, 7)].symbol().chars().next().unwrap_or(' ');
+        assert!(('\u{2800}'..='\u{28FF}').contains(&ch));
     }
 }

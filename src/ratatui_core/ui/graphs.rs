@@ -1,6 +1,13 @@
 //! Reusable right-anchored 2x4 sub-pixel Braille graph widgets.
 
-use ratatui::{buffer::Buffer, layout::Rect, style::Color, widgets::Widget};
+use ratatui::{
+    buffer::Buffer,
+    layout::Rect,
+    style::{Color, Modifier, Style},
+    widgets::Widget,
+};
+
+use crate::utils::theme::Theme;
 
 /// Unicode Braille dot bitmasks for the left sub-column from top (`dy = 0`) to bottom (`dy = 3`).
 const BRAILLE_LEFT: [u8; 4] = [0x01, 0x02, 0x04, 0x40];
@@ -14,6 +21,7 @@ pub struct BrailleArea<'a> {
     y_max: f64,
     color: Color,
     guide_color: Option<Color>,
+    gradient_surface: Option<Color>,
 }
 
 impl<'a> BrailleArea<'a> {
@@ -24,12 +32,19 @@ impl<'a> BrailleArea<'a> {
             y_max,
             color,
             guide_color: None,
+            gradient_surface: None,
         }
     }
 
     /// Enables a subtle horizontal `50%` dotted reference line when height allows.
     pub fn guide(mut self, color: Color) -> Self {
         self.guide_color = Some(color);
+        self
+    }
+
+    /// Shades filled Braille cells from `surface` upward and highlights the top ridge.
+    pub fn ridge_gradient(mut self, surface: Color) -> Self {
+        self.gradient_surface = Some(surface);
         self
     }
 }
@@ -70,6 +85,9 @@ impl Widget for BrailleArea<'_> {
 
             let left_dots = filled_subpixels(0.5 * (prev + curr), self.y_max, sub_h);
             let right_dots = filled_subpixels(curr, self.y_max, sub_h);
+            let col_peak = left_dots.max(right_dots);
+            let top_row_from_bottom = col_peak.saturating_sub(1) / 4;
+            let top_r = area.height.saturating_sub(1 + top_row_from_bottom);
             let x = area.x + col_offset + k as u16;
 
             for r in 0..area.height {
@@ -88,9 +106,35 @@ impl Widget for BrailleArea<'_> {
                 }
 
                 if mask != 0 {
+                    let (fg, bold) = match self.gradient_surface {
+                        Some(surface) => {
+                            if col_peak > 0 && r == top_r {
+                                (self.color, true)
+                            } else if matches!(
+                                (surface, self.color),
+                                (Color::Rgb(_, _, _), Color::Rgb(_, _, _))
+                            ) {
+                                let row_from_bottom = area.height - 1 - r;
+                                let ratio = f32::from(row_from_bottom)
+                                    / f32::from(top_row_from_bottom.max(1));
+                                (
+                                    Theme::blend(surface, self.color, 0.25 + 0.45 * ratio),
+                                    false,
+                                )
+                            } else {
+                                (self.color, false)
+                            }
+                        }
+                        None => (self.color, false),
+                    };
+
+                    let mut style = Style::default().fg(fg);
+                    if bold {
+                        style = style.add_modifier(Modifier::BOLD);
+                    }
                     buf[(x, area.y + r)]
                         .set_char(braille_char(mask))
-                        .set_fg(self.color);
+                        .set_style(style);
                 }
             }
         }
@@ -234,7 +278,12 @@ fn braille_char(mask: u8) -> char {
 
 #[cfg(test)]
 mod tests {
-    use ratatui::{buffer::Buffer, layout::Rect, style::Color, widgets::Widget};
+    use ratatui::{
+        buffer::Buffer,
+        layout::Rect,
+        style::{Color, Modifier},
+        widgets::Widget,
+    };
 
     use super::{BrailleArea, MirroredBraille, braille_char};
 
@@ -284,5 +333,23 @@ mod tests {
         assert_eq!(buf[(0, 2)].symbol(), "┄");
         assert_eq!(buf[(5, 1)].symbol(), "⣀");
         assert_eq!(buf[(5, 2)].symbol(), "⠉");
+    }
+
+    /// Verifies ridge_gradient highlights the upper top ridge and shades lower cells darker.
+    #[test]
+    fn highlights_top_ridge_and_shades_body_in_gradient_mode() {
+        let area = Rect::new(0, 0, 4, 4);
+        let mut buf = Buffer::empty(area);
+        let ridge = Color::Rgb(180, 130, 255);
+        let surface = Color::Rgb(20, 20, 30);
+
+        BrailleArea::new(&[100.0], 100.0, ridge)
+            .ridge_gradient(surface)
+            .render(area, &mut buf);
+
+        assert_eq!(buf[(3, 0)].fg, ridge);
+        assert!(buf[(3, 0)].modifier.contains(Modifier::BOLD));
+        assert_ne!(buf[(3, 3)].fg, ridge);
+        assert!(!buf[(3, 3)].modifier.contains(Modifier::BOLD));
     }
 }
