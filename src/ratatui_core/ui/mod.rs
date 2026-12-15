@@ -1,4 +1,5 @@
 pub mod cpu;
+pub mod memory;
 pub mod splash;
 
 use ratatui::{
@@ -56,7 +57,7 @@ pub fn render(app: &mut App, frame: &mut Frame) {
     // Draw empty rounded frames into every slice.
     let theme = &app.theme;
     cpu::render(app, frame, cpu_area);
-    frame.render_widget(panel_block(" Memory ", theme), mem_area);
+    memory::render(app, frame, mem_area);
     frame.render_widget(panel_block(" Disk ", theme), disk_area);
     frame.render_widget(panel_block(" Network ", theme), net_area);
     frame.render_widget(panel_block(" Processes ", theme), proc_area);
